@@ -374,7 +374,7 @@ def run(files: dict[str, bytes], host: str, bootstrap: str, pack_io_limit: int,
         skipped = []
         module_paths = []
         command = [host, "--bootstrap", bootstrap]
-        for path, contents in sorted(files.items()):
+        for index, (path, contents) in enumerate(sorted(files.items())):
             extension = path.rsplit(".", 1)[-1].lower() if "." in path else ""
             if extension in OMITTED_EXTENSIONS:
                 continue
@@ -382,8 +382,8 @@ def run(files: dict[str, bytes], host: str, bootstrap: str, pack_io_limit: int,
                 skipped.append(path)
                 continue
             total += len(contents)
-            destination = root / "pack" / path
-            destination.parent.mkdir(parents=True, exist_ok=True)
+            # Keep distinct ZIP entries separate on case-insensitive filesystems.
+            destination = root / f"pack-file-{index}"
             destination.write_bytes(contents)
             command.extend(["--pack-file", f"{path}={destination}"])
             if extension == "lua":
