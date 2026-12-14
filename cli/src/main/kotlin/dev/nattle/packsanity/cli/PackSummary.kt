@@ -18,6 +18,9 @@ internal class PackIssues {
     fun containsVariant(uid: String) =
         variantsByMessage.values.any { uid.ifBlank { "default" } in it }
 
+    val hasVariantFindings
+        get() = variantsByMessage.values.any { it.isNotEmpty() }
+
     val size
         get() = variantsByMessage.size
 
@@ -44,14 +47,32 @@ internal class PackIssues {
     }
 }
 
-internal class PackSummary {
+internal class PackSummary(private val strict: Boolean = false) {
     val warnings = PackIssues()
     val errors = PackIssues()
-    val failed
-        get() = errors.size > 0
+    val compatibility = PackIssues()
 
-    // The shell captures native stderr outside the JVM. These notices have never
-    // affected strict mode, unlike the parser and callback diagnostics.
+    // Native log messages are advisory. Only variant validation findings affect strict mode.
+    val strictFailure
+        get() = strict && warnings.hasVariantFindings
+
+    val failed
+        get() = errors.size > 0 || strictFailure
+
+    fun failedVariant(uid: String) =
+        errors.containsVariant(uid) || (strict && warnings.containsVariant(uid))
+
+    private fun addNativeMessage(message: String) {
+        when {
+            message.isBlank() -> return
+            // PopTracker installs the new layout. Re-registering a layout is supported.
+            message.startsWith("replacing existing layout \"") -> return
+            message.startsWith("renaming duplicate location \"") -> compatibility.add(null, message)
+            else -> warnings.add(null, message)
+        }
+    }
+
+    // The shell captures native stderr outside the JVM.
     fun collectNativeMessages() {
         val dir = checkDir ?: return
         var message = ""
@@ -60,11 +81,11 @@ internal class PackSummary {
             if (line.first().isWhitespace() && message.isNotEmpty()) {
                 message += " " + line.trim()
             } else {
-                if (message.isNotEmpty()) warnings.add(null, message)
+                addNativeMessage(message)
                 message = line.removePrefix("WARNING: ").trim()
             }
         }
-        if (message.isNotEmpty()) warnings.add(null, message)
+        addNativeMessage(message)
     }
 
     fun printReport() {
@@ -78,7 +99,14 @@ internal class PackSummary {
     private fun writeReport(out: PrintStream) {
         out.println()
         out.println("Pack report")
-        for ((title, issues) in listOf("Warnings" to warnings, "Errors" to errors)) {
+        if (strictFailure) out.println("Strict validation failed on pack warnings.")
+        for ((title, issues) in
+            listOf(
+                "Errors" to errors,
+                "Warnings" to warnings,
+                "Compatibility notes" to compatibility,
+            )) {
+            if (issues === compatibility && issues.size == 0) continue
             out.println("$title (${issues.size})")
             if (issues.size == 0) out.println("  None")
             issues.lines(compact = true).forEach { out.println("  - $it") }

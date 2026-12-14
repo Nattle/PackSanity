@@ -140,7 +140,7 @@ class LoadingIntegrationTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual('', result.stderr)
         self.assertNotIn('PackSanity callback fixture', result.stdout)
-        self.assertEqual(['Pack report', 'Warnings (0)', '  None', 'Errors (0)', '  None'],
+        self.assertEqual(['Pack report', 'Errors (0)', '  None', 'Warnings (0)', '  None'],
                          result.stdout.splitlines()[-5:])
 
     def test_pack_wrapper_groups_repeated_native_and_section_warnings(self):
@@ -155,17 +155,35 @@ class LoadingIntegrationTest(unittest.TestCase):
         (pack / 'layout.json').write_text('{"panel":{"type":"container"}}')
         (pack / 'locations/main.json').write_text(json.dumps([
             {'name': 'Area', 'sections': [{'name': name, 'ref': 'Missing/' + name}
-                                          for name in ('Chest', 'Door')]}
+                                          for name in ('Chest', 'Door')]},
+            {'name': 'Area', 'sections': [{'name': 'Second'}]}
         ]))
         result = subprocess.run([str(ROOT / 'test-pack.sh'), str(pack), '--all-variants', '--strict'],
                                 text=True, capture_output=True, timeout=300)
         self.assertEqual(1, result.returncode, result.stderr)
         self.assertNotIn('optional record skipped', result.stdout + result.stderr)
         self.assertNotIn('BUILD SUCCESSFUL', result.stdout + result.stderr)
-        warnings, errors = result.stderr.split('Errors (2)')
-        self.assertIn('Warnings (1)', warnings)
-        self.assertEqual(1, warnings.count('replacing existing layout "panel"'))
-        self.assertIn('[standard, alternate] Unresolved: Missing/{Chest, Door}', errors)
+        self.assertNotIn('replacing existing layout', result.stdout + result.stderr)
+        errors, remainder = result.stderr.split('Warnings (2)')
+        self.assertIn('Errors (0)', errors)
+        self.assertIn('Strict validation failed', errors)
+        warnings, notes = remainder.split('Compatibility notes (1)')
+        self.assertIn('[standard, alternate] Unresolved: Missing/{Chest, Door}', warnings)
+        self.assertEqual(1, notes.count('renaming duplicate location "Area"'))
+
+        # With the broken references removed, the same layout and duplicate are allowed.
+        (pack / 'locations/main.json').write_text(json.dumps([
+            {'name': 'Area', 'sections': [{'name': name}]} for name in ('First', 'Second')
+        ]))
+        clean = subprocess.run([str(ROOT / 'test-pack.sh'), str(pack), '--strict', '--json'],
+                               text=True, capture_output=True, timeout=300)
+        self.assertEqual(0, clean.returncode, clean.stderr)
+        report = json.loads(clean.stdout)
+        self.assertEqual('passed', report['status'])
+        self.assertNotIn('warnings', report)
+        self.assertNotIn('errors', report)
+        self.assertEqual(1, len(report['compatibilityNotes']))
+        self.assertNotIn('replacing existing layout', clean.stdout + clean.stderr)
 
     def test_report_collects_warnings_and_errors_across_variants(self):
         pack = Path(self.temp.name) / 'mixed-results'
@@ -185,8 +203,8 @@ class LoadingIntegrationTest(unittest.TestCase):
         self.assertIn('FAIL  standard', result.stdout)
         self.assertIn('PASS  alternate', result.stdout)
         self.assertNotIn('skipping an optional record', result.stderr + result.stdout)
-        warnings, errors = result.stderr.split('Errors (1)')
-        self.assertIn('Warnings (2)', warnings)
+        errors, warnings = result.stderr.split('Warnings (2)')
+        self.assertIn('Errors (1)', errors)
         self.assertEqual(1, warnings.count('Missing/Chest'))
         self.assertIn('[alternate] Map image missing for Area: missing.png', warnings)
         self.assertIn('[standard]', errors)
@@ -195,10 +213,12 @@ class LoadingIntegrationTest(unittest.TestCase):
         self.assertEqual(1, strict.returncode)
         report = json.loads(strict.stdout)
         self.assertEqual('failed', report['status'])
-        self.assertEqual(3, len(report['errors']))
+        self.assertEqual(1, len(report['errors']))
+        self.assertTrue(report['strictFailure'])
+        self.assertEqual(2, len(report['warnings']))
         self.assertEqual(['alternate'], [v['variant'] for v in report['variants']])
-        self.assertIn('Warnings (0)', strict.stderr)
-        self.assertIn('Errors (3)', strict.stderr)
+        self.assertIn('Warnings (2)', strict.stderr)
+        self.assertIn('Errors (1)', strict.stderr)
 
     def test_computed_registrations_activate_objects_immediately(self):
         pack = Path(self.temp.name) / 'computed'
@@ -659,7 +679,7 @@ class LoadingIntegrationTest(unittest.TestCase):
 
         strict = self.run_pack(*options, '--strict', pack=pack)
         self.assertNotEqual(strict.returncode, 0)
-        self.assertIn('Errors (', strict.stderr)
+        self.assertIn('Warnings (', strict.stderr)
         self.assertEqual(1, strict.stderr.count('item observer failed'))
         self.assertIn('item observer failed', strict.stderr)
 

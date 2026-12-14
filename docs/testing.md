@@ -81,11 +81,15 @@ new inventory and check snapshot.
 
 Pass a ZIP or unpacked directory. The default is the pack's default variant. Use
 `--variant UID` to choose one variant or `--all-variants` to check each variant.
-Each selected variant runs even if an earlier one fails. The text report lists
-warnings and errors, counting identical messages once across variants. Braces group
-unresolved sections under the same parent. Native log notices remain advisory
-even in strict mode.
-Use `--verbose` to include build progress and Lua `print` output on stderr.
+Each selected variant runs even if an earlier one fails. The report lists errors
+first, then warnings, then any compatibility notes. It counts identical findings
+once across variants. Braces group unresolved sections under the same parent.
+
+PopTracker assigns a suffix to duplicate location IDs. The checker reports this
+as a compatibility note because the naming behavior may change. Native log
+notices remain advisory even in strict mode. Replacing a layout is supported
+and omitted from the report. Use `--verbose` to see raw native messages,
+build progress and Lua `print` output on stderr.
 A failed build always shows its log.
 
 The checker discovers Lua registrations, starts a fresh session, runs frame handlers,
@@ -114,10 +118,11 @@ player or team number. [Example with a provider count, location mapping, and hin
 | `set_reply` | `key`, `value`, optional `old_value` |
 | `bounced` | `packet` |
 
-The JSON report contains `status`, `pack`, and a `variants` array. When variant checks
-fail, `status` is `failed` and `errors` lists the failures. Variants that could not
-initialize have no model in `variants`. The optional `warnings` array lists
-advisories. The text failure report goes to stderr.
+The JSON report contains `status`, `pack`, and a `variants` array. Variants that
+could not initialize have no model in `variants`. The checker includes `errors`,
+`warnings` and `compatibilityNotes` arrays when they have entries. When validation
+warnings fail a strict check, `status` is `failed` and `strictFailure` is `true`.
+Those findings stay in `warnings` in both modes. The text failure report goes to stderr.
 
 Per-variant fields available in `expect` are `variant`, `game`, `items`, `maps`, `sections`, `diagnostics`,
 `registeredFiles`, `mappedLocations`, `highlights`, `providerCounts`, `unresolvedReferences`,

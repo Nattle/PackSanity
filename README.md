@@ -48,7 +48,9 @@ Once the required tools are installed, the bundled smoke test can be your first 
 
 Use a ZIP or an unpacked directory. Pass `--variant UID` in place of `--all-variants` to check one variant.
 
-The checker prints one result per variant and ends with **Warnings** and **Errors**. It checks all selected variants even when one fails. Use `--verbose` to see build logs and Lua `print` output. Build failures always show their logs.
+The checker runs every selected variant and reports **Errors** first, then **Warnings**, followed by **Compatibility notes** when needed. Strict mode can fail a check on warnings without labeling them as runtime errors. Compatibility notes never fail a check.
+
+Use `--verbose` to see build logs, Lua `print` output and raw PopTracker messages such as layout replacements. Build failures always show their logs.
 
 - Reads `manifest.json`, runs Lua initialization, and parses the items, maps, locations, and layouts registered by the selected variant. [Module lookup and item registration rules](docs/compatibility-matrix.md#poptracker)
 - Runs frame handlers, records recoverable callback errors in each variant’s diagnostics, and checks that active highlights point to registered locations or sections.

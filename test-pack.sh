@@ -11,7 +11,8 @@ usage: test-pack.sh PACK_DIRECTORY_OR_ZIP [--variant UID | --all-variants] [--fi
 Run native Lua registration discovery, parse the registered pack, and exercise callbacks.
 --fixture replays connection/item/hint events and asserts the resulting model/runtime state.
 --strict fails on callback errors, parser diagnostics, unresolved references or missing map images.
---verbose shows build logs and Lua print output.
+Strict checks preserve warning labels. Compatibility notes never fail a check.
+--verbose shows build logs, raw native messages and Lua print output.
 See docs/testing.md for scenarios and pass criteria.
 USAGE
     exit 0

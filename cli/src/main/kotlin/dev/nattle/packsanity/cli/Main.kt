@@ -125,7 +125,7 @@ fun main(args: Array<String>) = runBlocking {
                 "Unknown variant: $selected"
             }
         }
-        val summary = PackSummary()
+        val summary = PackSummary(strict)
         if (!jsonOutput) println(file.name)
         suspend fun checkVariant(uid: String): JsonObject {
             val loaded =
@@ -277,18 +277,17 @@ fun main(args: Array<String>) = runBlocking {
                         ),
                     )
                 }
-                val issues = if (strict) summary.errors else summary.warnings
-                diagnostics.forEach { issues.add(uid, it) }
+                diagnostics.forEach { summary.warnings.add(uid, it) }
                 // Both lists normally have detailed parser diagnostics. Keep strict mode
                 // effective even when the parser supplies only the underlying model flags.
                 if (model.diagnostics.isEmpty()) {
                     report.getValue("missingImages").jsonArray.forEach {
-                        issues.add(uid, "Missing map image: ${it.jsonPrimitive.content}")
+                        summary.warnings.add(uid, "Missing map image: ${it.jsonPrimitive.content}")
                     }
                     locationSections
                         .filterNot { it.isReferenceResolved }
                         .forEach {
-                            issues.add(uid, "Unresolved section: ${it.ref}")
+                            summary.warnings.add(uid, "Unresolved section: ${it.ref}")
                         }
                 }
                 val expected = fixture?.get("expect")?.jsonObject.orEmpty()
@@ -319,7 +318,7 @@ fun main(args: Array<String>) = runBlocking {
                     null
                 }
             if (!jsonOutput) {
-                val status = if (summary.errors.containsVariant(uid)) "FAIL" else "PASS"
+                val status = if (summary.failedVariant(uid)) "FAIL" else "PASS"
                 val counts =
                     report
                         ?.let {
@@ -335,9 +334,12 @@ fun main(args: Array<String>) = runBlocking {
             val result = buildJsonObject {
                 put("status", if (summary.failed) "failed" else "passed")
                 put("pack", file.path)
-                put("variants", JsonArray(reports))
+                if (summary.strictFailure) put("strictFailure", true)
+                if (summary.errors.size > 0) put("errors", strings(summary.errors.lines()))
                 if (summary.warnings.size > 0) put("warnings", strings(summary.warnings.lines()))
-                if (summary.failed) put("errors", strings(summary.errors.lines()))
+                if (summary.compatibility.size > 0)
+                    put("compatibilityNotes", strings(summary.compatibility.lines()))
+                put("variants", JsonArray(reports))
             }
             println(json.encodeToString(JsonObject.serializer(), result))
         }
