@@ -48,7 +48,9 @@ comes from the companion JSON in external mode and from the APWorld JSON in hybr
 - Lua section lookup selects the parent before the section, including sectionless
   parents and unnamed checks. The same regression runs through both pack checkers.
   [PopTracker 0.36.0 location lookup](https://github.com/black-sliver/PopTracker/blob/575ee4b29be8e555b7bfa4895e4206f246b399be/src/core/tracker.cpp#L619)
-- The native host suite checks integer item activation, elapsed frame seconds, and
+- The native host suite exercises duplicate location suffixes, layout replacement,
+  changes in accessibility after item updates, watch removal during dispatch,
+  integer item activation, elapsed frame seconds, and
   long-form PackIO reads. Pseudoregalia 0.2.0 uses `*all` to load its logic data.
   [Item activation](https://github.com/black-sliver/PopTracker/blob/575ee4b29be8e555b7bfa4895e4206f246b399be/src/core/jsonitem.cpp#L455)
   [Frame callbacks](https://github.com/black-sliver/PopTracker/blob/575ee4b29be8e555b7bfa4895e4206f246b399be/src/core/scripthost.cpp#L517)
@@ -80,8 +82,10 @@ new inventory and check snapshot.
 Pass a ZIP or unpacked directory. The default is the pack's default variant. Use
 `--variant UID` to choose one variant or `--all-variants` to check each variant.
 The checker discovers Lua registrations, starts a fresh session, runs frame handlers,
-and reparses files registered by callbacks. Callback errors and unresolved active
-highlight targets fail the check. `--strict` also fails on parser diagnostics,
+and reparses files registered by callbacks. Recoverable callback errors appear once per
+distinct message in each variant's `diagnostics`. Normal checks continue replaying events.
+Unhandled initialization errors, unresolved active highlight targets and failed fixture
+expectations fail either mode. `--strict` also fails on callback errors, parser diagnostics,
 unresolved section references, and missing map images. A skipped non-object item record
 produces a diagnostic. Successful Archipelago mapping loads are logged at info level
 and let a pack with no other issues pass strict mode.
@@ -149,6 +153,11 @@ Arrays and scalars must match exactly.
 [Example with item and check replay](../tests/scenarios/example-world.json)
 
 ## Native builds
+
+The native build requires a C++17 compiler for the vendored PopTracker engine.
+To run the standalone boot checker after `make build`, use
+`python3 tools/test_pack.py --host build/meson/packsanity-lua --bootstrap build/meson/host.lua tests/fixtures/minimal`.
+Use the JVM checker above for strict model diagnostics and callback replay.
 
 Run `make test` for Lua limits, archive loading, and host API conformance. Meson options
 include `-Djni=true`, `-Dpython_bridge=true`, `-Dtests=false`, and

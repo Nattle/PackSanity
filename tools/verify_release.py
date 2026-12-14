@@ -64,7 +64,7 @@ def main():
             smoke = target / "native-smoke"
             run("xcrun", "--sdk", sdk, "clang", "-target", triple, "-I", ios / "include",
                 project / "native_smoke.c", target / "libpacksanity_lua.a", target / "libpacksanity_python.a",
-                "-F", target, "-framework", "Python", "-Wl,-rpath,@executable_path", "-o", smoke)
+                "-lc++", "-F", target, "-framework", "Python", "-Wl,-rpath,@executable_path", "-o", smoke)
             if sdk == "iphonesimulator" and args.ios_simulator:
                 run("xcrun", "simctl", "spawn", args.ios_simulator, smoke, target, target / "modules", world)
         if args.android_device:

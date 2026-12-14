@@ -1,6 +1,5 @@
 package dev.nattle.packsanity.feature.packruntime.data
 
-import kotlin.time.Clock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -34,6 +33,4 @@ internal fun JsonElement?.toLuaValue(): String =
         is JsonPrimitive -> if (isString) content.toLuaStringLiteral() else content
     }
 
-internal suspend fun popTrackerHostBootstrap(): String =
-    bundledPopTrackerHostSource()
-        .replace("__PACKSANITY_EPOCH_SECONDS__", Clock.System.now().epochSeconds.toString())
+internal suspend fun popTrackerHostBootstrap(): String = bundledPopTrackerHostSource()

@@ -4,51 +4,39 @@ import dev.nattle.packsanity.core.logging.PopLogger
 import dev.nattle.packsanity.feature.packruntime.domain.model.TrackerLocation
 import dev.nattle.packsanity.feature.packruntime.domain.model.TrackerLocationSection
 
-/** Applies PopTracker's `parent` relocation for top-level location records. */
+/** Match Location::FromJSON. A declared parent supplies rules, not a new path. */
 internal fun List<TrackerLocation>.applyDeclaredParents(
     diagnostics: MutableList<String>
 ): List<TrackerLocation> {
-    val roots = mutableListOf<TrackerLocation>()
-    val paths = linkedMapOf<String, TrackerLocation>()
-    val attachedChildren = mutableMapOf<String, MutableList<TrackerLocation>>()
-
-    fun index(location: TrackerLocation, prefix: String) {
-        val path = prefix + location.name
-        paths.getOrPut(path) { location }
-        location.children.forEach { index(it, "$path/") }
-    }
-    for (batch in groupBy { it.sourcePath }.values) {
-        // PopTracker passes the locations already installed before this AddLocations call
-        // to Location::FromJSON as its parent lookup.
-        val registered = batch.map { location ->
-            val declared = location.declaredParent?.removePrefix("@").orEmpty()
-            val match =
-                if (declared.isEmpty()) null
-                else {
-                    paths[declared]?.let { declared to it }
-                        ?: paths.entries.firstOrNull { it.key.endsWith(declared) }?.toPair()
-                }
-            if (match == null) {
-                if (declared.isNotEmpty()) {
+    val earlier = linkedMapOf<String, TrackerLocation>()
+    return groupBy { it.sourcePath }
+        .values
+        .flatMap { batch ->
+            val registered = batch.map { location ->
+                val declared = location.declaredParent?.removePrefix("@").orEmpty()
+                if (declared.isEmpty()) return@map location
+                val parent =
+                    earlier[declared]
+                        ?: earlier.entries.firstOrNull { it.key.endsWith(declared) }?.value
+                if (parent == null) {
                     diagnostics +=
                         "Could not resolve location parent '$declared' for '${location.name}'"
-                }
-                roots += location
-                "" to location
-            } else {
-                val (path, parent) = match
-                val child = location.inheritRulesFrom(parent).copy(parentId = parent.id)
-                attachedChildren.getOrPut(parent.id, ::mutableListOf) += child
-                "$path/" to child
+                    location
+                } else location.inheritRulesFrom(parent)
             }
+            registered.forEach { earlier.index(it, "") }
+            registered
         }
-        registered.forEach { (prefix, location) -> index(location, prefix) }
-    }
-    fun attach(location: TrackerLocation): TrackerLocation =
-        location.copy(
-            children = (location.children + attachedChildren[location.id].orEmpty()).map(::attach)
-        )
-    return roots.map(::attach)
+}
+
+// Registration order, including upstream's duplicate suffixes, matters for partial matches.
+private fun MutableMap<String, TrackerLocation>.index(location: TrackerLocation, prefix: String) {
+    val path = prefix + location.name
+    var id = path
+    var duplicate = 1
+    while (containsKey(id)) id = "$path[${duplicate++}]"
+    this[id] = location
+    location.children.forEach { index(it, "$path/") }
 }
 
 private fun TrackerLocation.inheritRulesFrom(parent: TrackerLocation): TrackerLocation {
@@ -68,84 +56,41 @@ private fun TrackerLocation.inheritRulesFrom(parent: TrackerLocation): TrackerLo
     )
 }
 
-/** PopTracker section-match order shared by the model and Lua registration seeds. */
-internal class PackSectionReferenceIndex(locations: List<TrackerLocation>) {
-    private val exactSectionsByPath = mutableMapOf<String, MutableList<TrackerLocationSection>>()
-    private val sectionsByPath = buildMap {
-        fun index(location: TrackerLocation, parentPath: List<String>) {
-            val path = parentPath + location.name
-            location.sections.forEach { section ->
-                if (section.ref != null) return@forEach
-                val fullPath = "${path.joinToString("/")}/${section.name}".referenceKey()
-                exactSectionsByPath.getOrPut(fullPath) { mutableListOf() } += section
-                buildSet {
-                    // PopTracker accepts a location path suffix at component boundaries.
-                    // Keep traversal order for duplicate partial matches, but prefer full IDs.
-                    path.indices.forEach { start ->
-                        add("${path.drop(start).joinToString("/")}/${section.name}".referenceKey())
-                    }
-                    if (location.sections.size == 1) {
-                        add(location.name.referenceKey())
-                        add(path.joinToString("/").referenceKey())
-                    }
-                }
-                    .forEach { key -> getOrPut(key) { mutableListOf() } += section }
-            }
-            location.children.forEach { index(it, path) }
-        }
-        locations.forEach { index(it, emptyList()) }
-    }
-    private val sectionsByNormalizedPath =
-        sectionsByPath.entries
-            .groupBy(
-                keySelector = { (path, _) -> path.referenceMatchKey() },
-                valueTransform = { (_, sections) -> sections },
-            )
-            .mapValues { (_, sectionGroups) -> sectionGroups.flatten().distinct() }
-
-    fun targets(reference: String): PackSectionReferenceTargets {
-        val key = reference.referenceKey()
-        return PackSectionReferenceTargets(
-            exactSectionsByPath[key].orEmpty(),
-            sectionsByPath[key].orEmpty(),
-            sectionsByNormalizedPath[key.referenceMatchKey()].orEmpty(),
-        )
-    }
-}
-
-internal data class PackSectionReferenceTargets(
-    val exact: List<TrackerLocationSection>,
-    val suffix: List<TrackerLocationSection>,
-    val normalized: List<TrackerLocationSection>,
-)
-
 internal fun List<TrackerLocation>.resolveSectionReferences(
     diagnostics: MutableList<String>,
     logger: PopLogger,
 ): List<TrackerLocation> {
-    val index = PackSectionReferenceIndex(this)
+    val locations = linkedMapOf<String, TrackerLocation>()
+    forEach { locations.index(it, "") }
     val unresolvedReferences = mutableSetOf<String>()
-    var normalizedReferenceCount = 0
-    var partialReferenceCount = 0
+
+    // Tracker::getLocationAndSection selects a parent before matching the section.
+    // An unnamed section uses a trailing slash. A ref is a path, not an @ rule.
+    fun target(reference: String): TrackerLocationSection? {
+        val split = reference.lastIndexOf('/')
+        if (split < 0) return null
+        val parent = reference.substring(0, split)
+        val name = reference.substring(split + 1)
+        val location =
+            locations[parent]
+                ?: locations.entries
+                    .firstOrNull { (path, candidate) ->
+                        if ('/' in parent) path.endsWith("/$parent") else candidate.name == parent
+                    }
+                    ?.value
+        return location?.sections?.firstOrNull { (if (it.isUnnamed) "" else it.name) == name }
+    }
 
     fun resolve(location: TrackerLocation): TrackerLocation =
         location.copy(
             sections =
                 location.sections.map { section ->
                     val reference = section.ref ?: return@map section
-                    val matches = index.targets(reference)
-                    val exactTarget = matches.exact.firstOrNull()
-                    val directTarget = exactTarget ?: matches.suffix.firstOrNull()
-                    val normalizedTarget = matches.normalized.singleOrNull()
-                    val target = directTarget ?: normalizedTarget
+                    val target = target(reference)
                     if (target == null) {
                         unresolvedReferences += reference
                         section
                     } else {
-                        if (exactTarget == null && directTarget != null) partialReferenceCount++
-                        if (directTarget == null && normalizedTarget != null) {
-                            normalizedReferenceCount++
-                        }
                         section.copy(
                             // A PopTracker ref is an alias, not a second logical check. Keep
                             // the target identity so every presentation uses its canonical
@@ -169,21 +114,9 @@ internal fun List<TrackerLocation>.resolveSectionReferences(
         )
 
     return map(::resolve).also {
-        if (partialReferenceCount > 0) {
-            logger.info("Resolved $partialReferenceCount location references using partial paths")
-        }
-        if (normalizedReferenceCount > 0) {
-            logger.info(
-                "Resolved $normalizedReferenceCount location references after normalizing punctuation"
-            )
-        }
         unresolvedReferences.forEach { reference ->
             logger.warn("Could not resolve referenced location section: $reference")
             diagnostics += "Could not resolve referenced location section: $reference"
         }
     }
 }
-
-private fun String.referenceKey(): String = trim().removePrefix("@").trim('/').lowercase()
-
-private fun String.referenceMatchKey(): String = referenceKey().replace(",", "")

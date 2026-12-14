@@ -63,8 +63,8 @@ class PackSanityPackParserLocationReferencesTest {
 
         val loaded = PackSanityPackParser(logger = NoOpPopLogger).load(archive).getOrThrow()
 
-        assertEquals(listOf("Overworld"), loaded.locations.map { it.name })
-        val cave = loaded.locations.single().children.single()
+        assertEquals(listOf("Overworld", "Cave"), loaded.locations.map { it.name })
+        val cave = loaded.locations.last()
         assertEquals("Cave", cave.name)
         val chest = cave.children.single().sections.single()
         val evaluator = RuleEvaluator()
@@ -87,7 +87,7 @@ class PackSanityPackParserLocationReferencesTest {
     }
 
     @Test
-    fun resolvesPopTrackerAtPrefixedSectionReferencesAcrossLocationFiles() = runTest {
+    fun rejectsRulePrefixInSectionReference() = runTest {
         val archive =
             ParserTestArchive(
                 files =
@@ -126,13 +126,15 @@ class PackSanityPackParserLocationReferencesTest {
         val reference =
             loaded.locations.single { it.name == "Hyrule Castle Details" }.sections.single()
 
-        assertEquals(true, reference.isReferenceResolved)
-        assertEquals(13, reference.itemCount)
-        assertEquals(emptyList(), loaded.diagnostics)
+        assertEquals(false, reference.isReferenceResolved)
+        assertEquals(
+            listOf("Could not resolve referenced location section: @HC/Hyrule Castle/Pots"),
+            loaded.diagnostics,
+        )
     }
 
     @Test
-    fun resolvesReferencesWhoseSectionNameOnlyDiffersByCommaPunctuation() = runTest {
+    fun requiresLiteralPunctuationInSectionNames() = runTest {
         val archive =
             ParserTestArchive(
                 files =
@@ -177,9 +179,11 @@ class PackSanityPackParserLocationReferencesTest {
         val loaded = PackSanityPackParser(logger = NoOpPopLogger).load(archive).getOrThrow()
         val reference = loaded.locations.single { it.name == "Overworld" }.sections.single()
 
-        assertEquals(true, reference.isReferenceResolved)
-        assertEquals(1, reference.accessRules.size)
-        assertEquals(emptyList(), loaded.diagnostics)
+        assertEquals(false, reference.isReferenceResolved)
+        assertEquals(
+            listOf("Could not resolve referenced location section: Tier 7/Hub 7-1/Hub 7-1, item 3"),
+            loaded.diagnostics,
+        )
     }
 
     @Test

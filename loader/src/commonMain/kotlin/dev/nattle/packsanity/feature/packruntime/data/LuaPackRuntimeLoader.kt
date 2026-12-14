@@ -117,11 +117,6 @@ class LuaPackRuntimeLoader(
                 .forEach { (path, contents) ->
                     runtime.registerPackFile(path, contents)
                 }
-            runtime.execute(
-                "Tracker.ActiveVariantUID = ${activeVariantUid.toLuaSeedLiteral()}",
-                "@packsanity/active_variant.lua",
-            )
-            configureTrackerSettings(archive, activeVariantUid, runtime)
             val variantFlags =
                 definitions
                     ?.pack
@@ -129,6 +124,11 @@ class LuaPackRuntimeLoader(
                     ?.firstOrNull { it.uid == activeVariantUid }
                     ?.flags
                     .orEmpty()
+            runtime.execute(
+                "PackSanityConfigureTracker(${activeVariantUid.toLuaSeedLiteral()}, ${definitions?.pack?.targetPopTrackerVersion.orEmpty().toLuaSeedLiteral()}, ${"ap" in variantFlags})",
+                "@packsanity/active_variant.lua",
+            )
+            configureTrackerSettings(archive, activeVariantUid, runtime)
             runtime.execute(
                 variantFlags.joinToString(
                     separator = ",",

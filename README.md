@@ -2,9 +2,17 @@
 
 PackSanity is a standalone library for loading PopTracker packs and reconstructing Universal Tracker APWorlds. It could be used to embed the tracker runtime in a Kotlin, C application, or use the command-line tools to verify an archive. Applications supply networking, storage, and UI.
 
+PackSanity is licensed under [GPL version 3 only](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## PopTracker engine
+
+The native library builds the [pinned PopTracker 0.36.0 core](native/vendor/poptracker/README.md) from source. PopTracker handles JSON registration, Lua objects, item changes, provider counts and accessibility. PackSanity selects archive layers, reports compatibility issues, and projects state into the existing client models. The CLI and embedded runtimes use the same engine.
+
+Use matching loader and native library versions. The bundled Lua bootstrap requires the native tracker bindings. The [compatibility matrix](docs/compatibility-matrix.md#poptracker) covers section paths, read modes, and features that require an application.
+
 ## Build from source
 
-Install a full JDK 21, a C compiler, Python 3, Meson 1.3+, and Ninja. Set `JAVA_HOME` to the JDK installation and make `meson`, `ninja`, and `python3` available on your `PATH`.
+Install a full JDK 21, C and C++17 compilers, Python 3, Meson 1.3+, and Ninja. Set `JAVA_HOME` to the JDK installation and make `meson`, `ninja`, and `python3` available on your `PATH`.
 
 ### Local libraries and CLI
 
@@ -15,7 +23,7 @@ Install Make, then run these commands from the repository root.
 make build
 ```
 
-Gradle builds the Kotlin JVM loader and CLI. Make runs Meson to build the C Lua host in `build/meson`.
+Gradle builds the Kotlin JVM loader and CLI. Make runs Meson to build the Lua host and PopTracker core in `build/meson`.
 
 - **Lua JNI.** To include JNI, run `make build MESON_ARGS=-Djni=true`. Point `PACKSANITY_NATIVE_DIR` at `build/meson` when running a JVM consumer.
 - **CPython bridge.** Install Git and Python 3 with pip, then run `make python-native` to build the optional bridge in `build/python-native-meson`. This prepares the pinned CPython, Archipelago, and Universal Tracker runtime. Set `PACKSANITY_PYTHON` to select the bootstrap interpreter for this build or the APWorld checker. [Runtime pins](python/runtime.lock.json)
@@ -41,8 +49,8 @@ Once the required tools are installed, the bundled smoke test can be your first 
 Use a ZIP or an unpacked directory. Pass `--variant UID` in place of `--all-variants` to check one variant.
 
 - Reads `manifest.json`, runs Lua initialization, and parses the items, maps, locations, and layouts registered by the selected variant. [Module lookup and item registration rules](docs/compatibility-matrix.md#poptracker)
-- Runs frame handlers, reports callback errors, and checks that active highlights point to registered locations or sections.
-- With `--strict`, fails on parser diagnostics, unresolved section references, or missing map images. Successful Archipelago mapping loads are logged at info level.
+- Runs frame handlers, records recoverable callback errors in each variant’s diagnostics, and checks that active highlights point to registered locations or sections.
+- With `--strict`, fails on callback errors, parser diagnostics, unresolved section references, or missing map images. Successful Archipelago mapping loads are logged at info level.
 - With `--fixture`, replays events such as item receipts and hints. A scenario can assert item provider counts, Archipelago location mappings, and hint highlights.
 
 ### Pack ZIP
@@ -80,7 +88,7 @@ Add `dev.nattle.packsanity:loader:<version>` to your Gradle dependencies. For a 
 
 ### C and C++
 
-Run `make install` to build and install the Lua host. Use `packsanity/lua_host.h` and the `packsanity-lua` pkg-config package. Run `make python-native` to build the optional CPython bridge exposed by `packsanity/python_host.h`. [Native build options](docs/testing.md#native-builds)
+Run `make install` to build and install the Lua host. Use `packsanity/lua_host.h` and the `packsanity-lua` pkg-config package. Use `pkg-config --static --libs packsanity-lua` when linking statically to include the C++ runtime. Run `make python-native` to build the optional CPython bridge exposed by `packsanity/python_host.h`. [Native build options](docs/testing.md#native-builds)
 
 Serialize native calls and use a new handle or process when switching APWorlds. [Supported APIs and limits](docs/compatibility-matrix.md)
 

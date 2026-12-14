@@ -8,10 +8,10 @@ import dev.nattle.packsanity.feature.packageimport.domain.PackageArchive
 internal class LuaDefinitionPaths(
     private val variantUid: String?,
     val layers: List<VariantFileResolver>,
-    val jsonShapes: Map<String, Boolean>? = null,
+    val definitions: Map<String, String>? = null,
 ) {
-    fun withJsonShapes(shapes: Map<String, Boolean>): LuaDefinitionPaths =
-        LuaDefinitionPaths(variantUid, layers, shapes)
+    fun withDefinitions(sources: Map<String, String>): LuaDefinitionPaths =
+        LuaDefinitionPaths(variantUid, layers, sources)
 
     fun resolve(path: String): String? = layers.firstNotNullOfOrNull {
         it.resolve(path, variantUid)

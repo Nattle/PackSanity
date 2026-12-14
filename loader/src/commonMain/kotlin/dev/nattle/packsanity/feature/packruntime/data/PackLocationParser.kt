@@ -40,12 +40,14 @@ internal fun RawLocation.toDomain(
             name = sectionName,
             ref = section.ref,
             itemCount =
-                section.itemCount.packIntValueOrNull() ?: if (section.hostedItem == null) 1 else 0,
+                section.itemCount.packIntValueOrNull()
+                    ?: if (section.hostedItem.isNullOrEmpty() && section.ref.isNullOrEmpty()) 1
+                    else 0,
             // PopTracker accepts a comma-separated list here. These are distinct item codes,
             // not one compound code (for example, the four Department Store evolution stones
             // in the Pokémon Red/Blue tracker).
             hostedItems = section.hostedItem.toHostedItemCodes(),
-            clearAsGroup = section.clearAsGroup.packBooleanValueOrNull() ?: false,
+            clearAsGroup = section.clearAsGroup.packBooleanValueOrNull() ?: true,
             accessRules = mergeRules(effectiveAccessRules, ruleParser.parse(section.accessRules)),
             visibilityRules =
                 mergeRules(

@@ -223,7 +223,8 @@ class LoadingIntegrationTest(unittest.TestCase):
             Tracker:FindObjectForCode('@Area-1/Chest').Highlight = 1
             Archipelago:AddItemHandler('late', function()
                 Tracker:AddLocations('locations/b-child.json')
-                Tracker:FindObjectForCode('@Area-1/Child/Chest').Highlight = 3
+                assert(not Tracker:FindObjectForCode('@Area-1/Child/Chest'))
+                Tracker:FindObjectForCode('@Child/Chest').Highlight = 3
                 Tracker:AddLocations('locations/a-late.json')
                 Tracker:FindObjectForCode('@Area 1/Chest').Highlight = 2
             end)
@@ -257,8 +258,8 @@ class LoadingIntegrationTest(unittest.TestCase):
                              '[{"name":"Annex","parent":"Room","sections":[{"name":"Check"}]},'
                              '{"name":"Hall","parent":"Room","sections":[{"name":"Left"},{"name":"Right"}]}]')
             archive.writestr('locations/ref.json',
-                             '[{"name":"Mirror","sections":[{"name":"Alias","ref":"Room/Hall/Right"}]},'
-                             '{"name":"Shorthand","sections":[{"name":"Alias","ref":"Room/Annex"}]},'
+                             '[{"name":"Mirror","sections":[{"name":"Alias","ref":"Hall/Right"}]},'
+                             '{"name":"Shorthand","sections":[{"name":"Alias","ref":"Annex"}]},'
                              '{"name":"Leaf","sections":[{"name":"Alias","ref":"Annex"}]}]')
             archive.writestr('layouts/fallback.json', '{}')
             archive.writestr('scripts/init.lua', """
@@ -272,14 +273,16 @@ class LoadingIntegrationTest(unittest.TestCase):
                 chest.Highlight = 1
                 Archipelago:AddItemHandler('late', function()
                     assert(Tracker:AddLocations({'locations/late-child.json', 'locations/ref.json'}))
-                    local check = assert(Tracker:FindObjectForCode('@Room/Annex/Check'))
-                    assert(check.FullID == 'Room/Annex/Check')
-                    local right = assert(Tracker:FindObjectForCode('@Room/Hall/Right'))
-                    assert(Tracker:FindObjectForCode('@Mirror/Right') == right)
-                    assert(Tracker:FindObjectForCode('@Shorthand/Check') == check)
+                    assert(not Tracker:FindObjectForCode('@Room/Annex/Check'))
+                    local check = assert(Tracker:FindObjectForCode('@Annex/Check'))
+                    assert(check.FullID == 'Annex/Check')
+                    assert(Tracker:FindObjectForCode('@Hall/Right'))
+                    assert(Tracker:FindObjectForCode('@Mirror/Right') == nil)
+                    assert(Tracker:FindObjectForCode('@Mirror/Alias').FullID == 'Mirror/Alias')
+                    assert(Tracker:FindObjectForCode('@Shorthand/Check') == nil)
                     local leaf = assert(Tracker:FindObjectForCode('@Leaf/Alias'))
-                    assert(leaf == check)
-                    leaf.Highlight = 2
+                    assert(leaf.FullID == 'Leaf/Alias')
+                    check.Highlight = 2
                 end)
             """)
         scenario = pack.with_suffix('.json')
@@ -290,7 +293,8 @@ class LoadingIntegrationTest(unittest.TestCase):
         result = self.run_pack('--fixture', str(scenario), '--json', pack=pack)
         self.assertEqual(0, result.returncode, result.stderr)
         variant = json.loads(result.stdout)['variants'][0]
-        self.assertEqual(["Could not resolve location parent 'Unused' for 'Child'"], variant['diagnostics'])
+        self.assertCountEqual(["Could not resolve location parent 'Unused' for 'Child'",
+                               "Could not resolve referenced location section: Annex"], variant['diagnostics'])
         self.assertIn('layouts/fallback.json', variant['registeredFiles'])
         self.assertNotIn('layouts/missing.json', variant['registeredFiles'])
 
@@ -308,7 +312,7 @@ class LoadingIntegrationTest(unittest.TestCase):
             for variant in ('standard', 'hint', 'manual'):
                 archive.writestr(f'{variant}/expected.txt', variant)
             archive.writestr('scripts/init.lua', """
-                local variant = assert(io.open('expected.txt')):read('*a')
+                local variant = assert(io.open('expected.txt')):read('*all')
                 assert(Tracker.ActiveVariantUID == variant)
                 local manual = variant == 'manual'
                 local scout = manual or variant == 'hint'
@@ -358,14 +362,15 @@ class LoadingIntegrationTest(unittest.TestCase):
             )
             archive.writestr('scripts/init.lua', """
                 Tracker:AddLocations({'locations/view.json', 'locations/preferred.json', 'locations/active.json'})
-                local alias = assert(Tracker:FindObjectForCode('@Mirror/Chest'))
-                assert(alias == Tracker:FindObjectForCode('@Annex/Room/Chest'))
+                assert(Tracker:FindObjectForCode('@Mirror/Chest') == nil)
+                local alias = assert(Tracker:FindObjectForCode('@Room/Chest'))
+                assert(alias.FullID == Tracker:FindObjectForCode('@Annex/Room/Chest').FullID)
                 assert(alias.FullID == 'Annex/Room/Chest')
                 alias.Highlight = 1
                 Archipelago:AddItemHandler('load exact location', function()
                     Tracker:AddLocations('locations/exact.json')
                     local exact = assert(Tracker:FindObjectForCode('@Room/Chest'))
-                    assert(exact == Tracker:FindObjectForCode('@Mirror/Chest'))
+                    assert(Tracker:FindObjectForCode('@Mirror/Alias').FullID == 'Mirror/Alias')
                     assert(exact.FullID == 'Room/Chest')
                     exact.Highlight = 2
                 end)
@@ -513,7 +518,7 @@ class LoadingIntegrationTest(unittest.TestCase):
                 first.Active = false
                 Tracker:AddItems('items/items.json')
                 assert(Tracker:ProviderCountForCode('variant') == 1)
-                assert(Tracker:FindObjectForCode('variant') == first)
+                assert(Tracker:FindObjectForCode('variant').Active == false)
                 first.Active = true
                 assert(Tracker:ProviderCountForCode('variant') == 2)
                 assert(Tracker:ProviderCountForCode('base') == 0)
@@ -546,16 +551,55 @@ class LoadingIntegrationTest(unittest.TestCase):
                 assert(Tracker:FindObjectForCode('@Room'))
                 Tracker:AddItems({'items/a.json', 'items/b.json'})
                 Tracker:AddItems('data/display.json')
-                local icons = {}
                 for index = 0, 2 do
-                    local item = assert(Tracker:FindObjectForCode('item-' .. index))
-                    icons[item.Icon] = true
+                    -- Generated model IDs are available to the client only.
+                    assert(Tracker:FindObjectForCode('item-' .. index) == nil)
+                    assert(PackSanityItemStates('item-' .. index) ~= '')
                 end
-                assert(icons['one.png'] and icons['two.png'] and icons['three.png'])
             """)
         result = self.run_pack('--strict', '--json', pack=pack)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(3, json.loads(result.stdout)['variants'][0]['items'])
+
+    def test_recoverable_callback_errors_are_diagnostics_and_replay_continues(self):
+        pack = Path(self.temp.name) / 'callback-diagnostics'
+        shutil.copytree(ROOT / 'tests/fixtures/callback-pack', pack)
+        with (pack / 'scripts/init.lua').open('a') as script:
+            script.write("""
+                local meter = ScriptHost:CreateLuaItem()
+                meter.PropertyChangedFunc = function(item, key, value)
+                    if key == 'count' and item:Get('maximum') == nil then
+                        error('maximum not initialized')
+                    end
+                end
+                meter.ItemState = {}
+                meter:Set('count', 1)
+                meter:Set('maximum', 5)
+                Archipelago:AddItemHandler('observer', function() error('item observer failed') end)
+                ScriptHost:AddOnFrameHandler('frame', function() error('frame failed') end)
+            """)
+        options = ['--fixture', str(SCENARIOS / 'example-pack.json')]
+        normal = self.run_pack(*options, '--json', pack=pack)
+        self.assertEqual(normal.returncode, 0, normal.stderr)
+        variant = json.loads(normal.stdout)['variants'][0]
+        self.assertEqual(variant['providerCounts']['sword'], 1)
+        self.assertEqual(variant['highlights']['area/chest'], 1)
+        messages = variant['diagnostics']
+        for error in ('maximum not initialized', 'item observer failed', 'frame failed'):
+            self.assertEqual(sum(error in message for message in messages), 1, messages)
+
+        strict = self.run_pack(*options, '--strict', pack=pack)
+        self.assertNotEqual(strict.returncode, 0)
+        self.assertIn('FAIL Pack diagnostics:', strict.stderr)
+        self.assertIn('item observer failed', strict.stderr)
+
+    def test_uncaught_init_error_still_fails_normal_check(self):
+        pack = Path(self.temp.name) / 'fatal-init'
+        shutil.copytree(ROOT / 'tests/fixtures/callback-pack', pack)
+        (pack / 'scripts/init.lua').write_text("error('startup failed')")
+        result = self.run_pack('--json', pack=pack)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('startup failed', result.stderr)
 
     def test_wrong_hint_target_expectation_fails(self):
         fixture = Path(self.temp.name)/'bad-hint.json'

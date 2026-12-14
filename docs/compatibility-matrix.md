@@ -10,19 +10,25 @@ and [0.6.8 network protocol](https://github.com/ArchipelagoMW/Archipelago/blob/5
 
 ## PopTracker
 
+The [vendored PopTracker 0.36.0 sources](../native/vendor/poptracker/README.md)
+define pack behavior. Kotlin also parses definitions to expose portable models
+and diagnostics. The JVM checker runs those checks in addition to booting the
+same native engine as the standalone checker.
+
 | API or capability | PackSanity behavior |
 | --- | --- |
-| Lua runtime | Lua 5.4.9 with memory and instruction budgets. |
+| Lua runtime | Lua 5.4.9 with memory and instruction budgets. The native adapter separately budgets registration volume and custom items. Lua memory limits do not cap total C++ heap use. Only clock, date, difftime and time are available through `os`. |
 | `scripts/init.lua`, `require`, `ScriptHost:LoadScript` | Pack-only script loading. `require` converts dots in the requested module name to path separators. It tries a Lua file and then a directory's `init.lua` under `scripts/` before trying the archive root. Each filename lookup folds ASCII case and checks the active variant before the archive root. The cache uses the requested module name. `LoadScript` executes the specified archive script on each call and returns a success boolean. |
-| `Tracker:AddItems/Maps/Locations/Layouts/Classes` | The loader resolves paths for the active variant and retains registration order. Successful item registrations create separate providers with distinct model IDs. Item arrays skip non-object entries with a diagnostic and keep the other items. Item objects with unsupported field shapes use field defaults. A missing path, malformed JSON, or wrong top-level JSON type returns `false` and does not become a registration. Declared location parents resolve against locations registered by earlier calls and pass their access and visibility rules to the attached locations and sections. |
-| Tracker objects, providers, rules, code/frame/location handlers | PopTracker 0.36 compatibility surface with bounded refreshes, live provider counts, hosted items, and canonical region access. JSON item codes are case-insensitive. Lua sees the pack's original section path in `FullID`, and state snapshots use stable model IDs. |
-| Pack `io` | Read-only access to registered in-memory files. |
+| `Tracker:AddItems/Maps/Locations/Layouts/Classes` | The loader resolves paths for the active variant and retains registration order. Successful item registrations create separate providers with distinct model IDs. Item arrays skip non-object entries with a diagnostic and keep the other items. Item objects with unsupported field shapes use field defaults. A missing path, malformed JSON, or wrong top-level JSON type returns `false` and does not become a registration. Declared location parents resolve against locations registered by earlier calls and pass their access and visibility rules to locations and sections without changing their paths. |
+| Tracker objects, providers, rules, code/frame/location handlers | Native PopTracker objects, provider caching, hosted items and rule evaluation. Watches run in registration order. JSON item codes are case-insensitive. Lua sees the pack's original section path in `FullID`, and state snapshots use stable model IDs. |
+| Recoverable callback errors | The session queues errors for `drainCallbackErrors()`. The CLI includes them in variant diagnostics and fails on them with `--strict`. |
+| Pack `io` | Read-only access to registered in-memory files. Use `*line`, `*all`, `*number` or an integer byte count. Reading `*all` leaves the cursor in place. Opening for writing raises an error. |
 | Archipelago callbacks | The host dispatches callbacks and queues outgoing commands. The Kotlin loader and native checker apply the selected variant's flags before running `scripts/init.lua`. Checks and status updates require `apmanual`. Scouts accept `apmanual` or `aphintgame`. The caller handles networking. |
 | `ScriptHost:RunScriptAsync`, `RunStringAsync` | Run synchronously. |
 | `AutoTracker` memory reads and watches | Reads return `0`. Watch registration returns `false`. |
 | `ScriptHost` memory and variable watches | Watch registration returns `false`. |
 | `Tracker:OpenLink` | Returns `false`. |
-| Native modules, `dofile`, `loadfile`, filesystem module search | Unavailable. |
+| Native modules, `coroutine`, `load`, `dofile`, `loadfile`, filesystem module search | Unavailable. |
 | Pack-driven layout mutation and custom UI clicks | Outside the data model. |
 
 Pack-facing APIs use the standard PopTracker names. The library uses `PackSanity*` for
@@ -31,8 +37,13 @@ host adapter functions. In addition to standard PopTracker metadata, manifests c
 `min_packsanity_compatibility_level`, and `target_packsanity_compatibility_level`.
 Consumers supply any override archives.
 
-PackSanity supports references to a location's only section by the location's full path
-or leaf name, including after a Lua registration attaches the location to an earlier parent.
+Use `Location/Section` in a section's `ref` field, with a trailing slash for
+an unnamed section. A bare location does not select its only section. Lookup
+tries an exact parent path before a partial match and then matches the section
+name. In Lua, `Tracker:FindObjectForCode('@Mirror/Alias')` returns the referring
+section with its own `FullID`. The downstream model associates a resolved
+reference with the target's completion state. Duplicate location IDs acquire
+suffixes such as `[1]` in registration order.
 
 ## APWorlds
 

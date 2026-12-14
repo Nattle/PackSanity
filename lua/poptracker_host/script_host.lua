@@ -1,18 +1,15 @@
 ScriptHost = {}
 function ScriptHost:CreateLuaItem(properties) return Tracker:CreateLuaItem(properties) end
 function ScriptHost:AddWatchForCode(name, code, callback)
-ScriptHost:RemoveWatchForCode(name)
-if type(code) ~= 'string' or code == '' then return nil end
-code_watchers[code] = code_watchers[code] or {}
-return add_named_handler(code_watchers[code], name, callback)
+    if type(code) ~= 'string' or code == '' or type(callback) ~= 'function' then
+        remove_named_handler(code_watchers, name)
+        return ''
+    end
+    return add_named_handler(code_watchers, name, callback, code)
 end
 function ScriptHost:RemoveWatchForCode(name)
-local removed = false
-for code, watchers in pairs(code_watchers) do
-    if remove_named_handler(watchers, name) then removed = true end
-    if next(watchers) == nil then code_watchers[code] = nil end
-end
-return removed
+    remove_named_handler(code_watchers, name)
+    return true
 end
 function ScriptHost:AddOnFrameHandler(name, callback) return add_named_handler(frame_handlers, name, callback) end
 function ScriptHost:RemoveOnFrameHandler(name) return remove_named_handler(frame_handlers, name) end
@@ -34,7 +31,13 @@ function ScriptHost:RemoveVariableWatch(_) return false end
 
 local pack_modules, folded_pack_modules = {}, {}
 local native_require = require
-local loaded_modules = package.loaded
+-- Only the host compiles text chunks. PopTracker runs pack callbacks on
+-- the main Lua state, which owns the native tracker and its items.
+local load = load
+_G.load = nil
+package.loaded.coroutine = nil
+_G.coroutine = nil
+core.bind(pack_modules, folded_pack_modules, notify_item_watchers, notify_section, callback_errors)
 
 local function module_case_key(path)
 return (path:gsub('[A-Z]', ascii_case_keys))
@@ -54,27 +57,12 @@ local chunk, message = load(pack_modules[path], '@'..path, 't')
 if chunk == nil then error(message, 0) end
 return chunk(name)
 end
-local function require_path(name)
--- See docs/compatibility-matrix.md#poptracker for pack module lookup.
-local path = name:gsub('%.', '/')
-for _, root in ipairs({'scripts/', ''}) do
-    for _, stem in ipairs({root..path, root..path..'/init'}) do
-        local upper, lower = stem..'.LUA', stem..'.lua'
-        local resolved = pack_modules[upper] ~= nil and upper or pack_module_path(lower)
-        if resolved ~= nil then return resolved end
-    end
-end
-end
 function require(name)
-if type(name) ~= 'string' then return native_require(name) end
-local result = loaded_modules[name]
-if result ~= nil then return result end
-local path = require_path(name)
-if path == nil then return native_require(name) end
-result = run_module(path, name)
-if result == nil then result = true end
-loaded_modules[name] = result
-return result
+if type(name) == 'string' then
+    local result = core.require(name)
+    if result ~= nil then return result end
+end
+return native_require(name)
 end
 
 local function module_name_for_path(path, loaders)
@@ -140,7 +128,6 @@ function PackSanityRunFrame(elapsed) run_handlers(frame_handlers, elapsed or 0) 
 
 function PackSanityProviderCountChanged(code, count)
 received_item_cache[code] = count ~= 0
-run_handlers(code_watchers[code] or {}, code)
-run_handlers(code_watchers['*'] or {}, code)
+run_handlers(code_watchers, nil, code)
 end
 

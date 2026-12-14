@@ -4,24 +4,19 @@ AccessibilityLevel = {
 None = 0, Partial = 1, Inspect = 3, SequenceBreak = 5, Normal = 6, Cleared = 7,
 }
 Highlight = { Avoid = -1, None = 0, NoPriority = 1, Unspecified = 2, Priority = 3 }
-ImageReference = {
-FromPackRelativePath = function(_, path) return path end,
-FromImageReference = function(_, reference, modifier)
-    return tostring(reference or '')..tostring(modifier or '')
-end,
-}
+local core = assert(__packsanity_core, 'PopTracker native host required')
+__packsanity_core = nil
+local pack_files, folded_files = {}, {}
+local tracker_methods = {}
+PackSanityConfigureTracker = core.configure
 received_item_cache = received_item_cache or {}
 __packsanity_provider_counts = __packsanity_provider_counts or {}
 
 local registered_paths = {}
 local registered_load_events = {}
-local tracker_objects = {}
+local sections_by_id = {}
+local initial_items = {}
 local item_objects_by_id = {}
-local item_objects_by_code = {}
-local custom_items = {}
-local custom_items_by_potential_code = {}
-local custom_items_with_dynamic_codes = {}
-local composite_items = {}
 local code_watchers = {}
 local frame_handlers = {}
 local location_handlers = {}
@@ -39,12 +34,6 @@ if type(code) ~= 'string' then return code end
 return string.lower(code)
 end
 
-local function add_named_handler(collection, name, callback)
-if type(name) ~= 'string' or type(callback) ~= 'function' then return nil end
-collection[name] = callback
-return name
-end
-
 local function list_contains_identity(items, item)
 for _, existing in ipairs(items) do
     if existing == item then return true end
@@ -52,42 +41,44 @@ end
 return false
 end
 
-local function remove_named_handler(collection, name)
-if collection[name] == nil then return false end
-collection[name] = nil
-return true
-end
-
-local function run_handlers(collection, ...)
-local names = {}
-for name, _ in pairs(collection) do table.insert(names, name) end
-table.sort(names)
-for _, name in ipairs(names) do
-    local ok, error_message = pcall(collection[name], ...)
-    if not ok then
-        -- A broken optional autotracker must not take down the pack runtime.
-        table.insert(callback_errors, tostring(error_message))
+local function remove_named_handler(handlers, name)
+    for i, handler in ipairs(handlers) do
+        if handler.name == name then table.remove(handlers, i); return true end
     end
-end
+    return false
 end
 
-local function attach_overlay_methods(object)
-object.BadgeText = object.BadgeText or ''
-object.BadgeTextColor = object.BadgeTextColor or ''
-function object:SetOverlay(value) self.BadgeText = value == nil and '' or tostring(value) end
-function object:SetOverlayColor(value) self.BadgeTextColor = value == nil and '' or tostring(value) end
-function object:SetOverlayBackground(_) end
-function object:SetOverlayAlign(_) end
-function object:SetOverlayFontSize(_) end
+local function add_named_handler(handlers, name, callback, code)
+    remove_named_handler(handlers, name)
+    if type(name) ~= 'string' or type(callback) ~= 'function' then return nil end
+    table.insert(handlers, {name=name, callback=callback, code=code})
+    return name
+end
+
+-- Follow ScriptHost's registration order, including removal by a callback.
+local function run_handlers(handlers, ...)
+    local i = 1
+    while handlers[i] do
+        local handler = handlers[i]
+        local ok, message = true, nil
+        if handler.code then
+            local item, changed = ...
+            local code
+            if item then code = core.watch(item, handler.code)
+            elseif handler.code == '*' or handler.code == changed then code = changed end
+            if code then ok, message = pcall(handler.callback, code) end
+        else
+            ok, message = pcall(handler.callback, ...)
+        end
+        if not ok then
+            table.insert(callback_errors, tostring(message))
+            if handlers == code_watchers or handlers == location_handlers then return end
+        end
+        if handlers[i] and handlers[i].name == handler.name then i = i + 1 end
+    end
 end
 
 local activate_staged_objects
-local notify_item_changed
-Tracker = {
-ActiveVariantUID = 'standard',
-BulkUpdate = false,
-AllowDeferredLogicUpdate = false,
-}
 local function load_registered_paths(kind, ...)
 local loaded = true
 local function activate(value)
@@ -105,10 +96,8 @@ for index = 1, select('#', ...) do
 end
 return loaded
 end
-function Tracker:AddItems(...) return load_registered_paths('items', ...) end
-function Tracker:AddMaps(...) return load_registered_paths('maps', ...) end
-function Tracker:AddLocations(...) return load_registered_paths('locations', ...) end
-function Tracker:AddLayouts(...) return load_registered_paths('layouts', ...) end
-function Tracker:AddClasses(...) return load_registered_paths('classes', ...) end
-function Tracker:OpenLink(_, _) return false end
-
+function tracker_methods:AddItems(...) return load_registered_paths('items', ...) end
+function tracker_methods:AddMaps(...) return load_registered_paths('maps', ...) end
+function tracker_methods:AddLocations(...) return load_registered_paths('locations', ...) end
+function tracker_methods:AddLayouts(...) return load_registered_paths('layouts', ...) end
+function tracker_methods:AddClasses(...) return load_registered_paths('classes', ...) end

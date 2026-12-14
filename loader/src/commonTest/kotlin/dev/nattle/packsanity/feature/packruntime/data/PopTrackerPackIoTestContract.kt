@@ -27,7 +27,8 @@ internal suspend fun assertPopTrackerLongReadModes(runtime: LuaPackRuntime) {
         assert(file:read('*number') == 42)
         assert(file:read('*all') == ' tail')
         assert(file:seek() == 8) -- PopTracker's *all preserves the position.
-        assert(file:read('*a') == ' tail')
+        assert(not pcall(file.read, file, '*a'))
+        assert(file:read(5) == ' tail')
         assert(file:read('*all') == '')
         file:seek('set')
         io.input(file)
@@ -39,7 +40,7 @@ internal suspend fun assertPopTrackerLongReadModes(runtime: LuaPackRuntime) {
         assert(lines() == '42 tail')
         assert(lines() == nil)
         assert(io.open('../outside.yaml') == nil)
-        assert(io.open('data/read.txt', 'w') == nil)
+        assert(not pcall(io.open, 'data/read.txt', 'w'))
         """
             .trimIndent(),
         "@test/long_read_modes.lua",

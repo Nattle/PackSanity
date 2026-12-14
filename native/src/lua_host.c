@@ -6,7 +6,11 @@
 #include "lauxlib.h"
 #include "lualib.h"
 
+void packsanity_install_core(lua_State*, void**, size_t);
+void packsanity_free_core(void*);
+
 struct PackSanityLuaState {
+    void *core;
     lua_State *lua;
     size_t used_bytes;
     size_t memory_limit_bytes;
@@ -197,6 +201,17 @@ static void open_sandboxed_libraries(lua_State *lua) {
     luaL_requiref(lua, LUA_STRLIBNAME, luaopen_string, 1); lua_pop(lua, 1);
     luaL_requiref(lua, LUA_MATHLIBNAME, luaopen_math, 1); lua_pop(lua, 1);
     luaL_requiref(lua, LUA_UTF8LIBNAME, luaopen_utf8, 1); lua_pop(lua, 1);
+    // PopTracker exposes just these four functions. Never cache the full
+    // os library in package.loaded, where pack scripts could recover it.
+    luaopen_os(lua);
+    lua_createtable(lua, 0, 4);
+    const char *fields[] = {"clock", "date", "difftime", "time", NULL};
+    for (int i = 0; fields[i]; ++i) {
+        lua_getfield(lua, -2, fields[i]);
+        lua_setfield(lua, -2, fields[i]);
+    }
+    lua_setglobal(lua, LUA_OSLIBNAME);
+    lua_pop(lua, 1);
     luaL_requiref(lua, LUA_LOADLIBNAME, luaopen_package, 1); lua_pop(lua, 1);
     lua_pushglobaltable(lua);
     guard_field(lua, "pcall", guarded_call); guard_field(lua, "xpcall", guarded_xpcall);
@@ -219,6 +234,8 @@ static void open_sandboxed_libraries(lua_State *lua) {
 
 static int initialize_state(lua_State *lua) {
     open_sandboxed_libraries(lua);
+    PackSanityLuaState *state = *(PackSanityLuaState **)lua_getextraspace(lua);
+    packsanity_install_core(lua, &state->core, state->memory_limit_bytes);
     lua_pushliteral(lua, LUA_RELEASE); lua_setglobal(lua, "__packsanity_lua_release");
     lua_newtable(lua); lua_setglobal(lua, "__packsanity_provider_counts");
     return 0;
@@ -235,7 +252,7 @@ PackSanityLuaState *packsanity_lua_create(int64_t memory_limit_bytes, int64_t in
     *(PackSanityLuaState **)lua_getextraspace(state->lua) = state;
     lua_pushcfunction(state->lua, initialize_state);
     if (lua_pcall(state->lua, 0, 0, 0) != LUA_OK) {
-        lua_close(state->lua);
+        lua_close(state->lua); packsanity_free_core(state->core);
         free(state);
         return NULL;
     }
@@ -249,7 +266,7 @@ void packsanity_lua_end_refresh(PackSanityLuaState *state) {
     if (state != NULL) { state->refresh_active = 0; state->refresh_exhausted = 0; }
 }
 
-void packsanity_lua_close(PackSanityLuaState *state) { if (state != NULL) { lua_close(state->lua); free(state); } }
+void packsanity_lua_close(PackSanityLuaState *state) { if (state != NULL) { lua_close(state->lua); packsanity_free_core(state->core); free(state); } }
 void packsanity_lua_free_string(char *value) { free(value); }
 
 /* Each operation enters Lua protection before looking up pack-controlled globals or

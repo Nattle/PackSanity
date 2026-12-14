@@ -46,7 +46,7 @@ class PopTrackerPartialLocationReferencesTest {
           {"name":"Dungeons","children":[{"name":"Islands","children":[
             {"name":"Southern Island","sections":[{"name":"Check","item_count":2,"access_rules":["ticket"]}]}
           ]}]},
-          {"name":"Map","sections":[{"name":"Alias","ref":"@Islands/Southern Island/Check"}]}
+          {"name":"Map","sections":[{"name":"Alias","ref":"Islands/Southern Island/Check"}]}
         ]"""
             )
         val canonical = loaded.locations[0].children[0].children[0].sections.single()
