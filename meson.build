@@ -1,5 +1,5 @@
-project('packsanity', 'c', version: '0.1.3', meson_version: '>=1.3.0',
-  license: 'MIT', default_options: ['c_std=c99', 'warning_level=2', 'default_library=static'])
+project('packsanity', 'c', 'cpp', version: '0.1.3', meson_version: '>=1.3.0',
+  license: 'GPL-3.0-only', default_options: ['cpp_std=c++17', 'c_std=c99', 'warning_level=2', 'default_library=static'])
 
 cc = meson.get_compiler('c')
 pkg = import('pkgconfig')
@@ -54,14 +54,31 @@ lua54 = static_library('packsanity_lua54', lua_sources, include_directories: lua
 executable('packsanity-lua54', 'native/vendor/lua-5.4.9/lua.c',
   include_directories: lua_include, link_with: lua54, dependencies: system_deps, install: true)
 
-lua_host = library('packsanity_lua', 'native/src/lua_host.c',
-  include_directories: [public_include, lua_include], link_with: lua54,
+poptracker = 'native/vendor/poptracker'
+poptracker_sources = files(
+  'native/src/poptracker.cpp',
+  'native/vendor/poptracker/core/baseitem.cpp',
+  'native/vendor/poptracker/core/imagereference.cpp',
+  'native/vendor/poptracker/core/jsonitem.cpp',
+  'native/vendor/poptracker/core/layoutclass.cpp',
+  'native/vendor/poptracker/core/layoutnode.cpp',
+  'native/vendor/poptracker/core/location.cpp',
+  'native/vendor/poptracker/core/locationsection.cpp',
+  'native/vendor/poptracker/core/luaitem.cpp',
+  'native/vendor/poptracker/core/map.cpp',
+  'native/vendor/poptracker/core/tracker.cpp',
+  'native/vendor/poptracker/core/version.cpp',
+)
+lua_host = library('packsanity_lua', 'native/src/lua_host.c', poptracker_sources,
+  override_options: ['cpp_std=c++17'],
+  include_directories: [public_include, lua_include, include_directories(poptracker)], link_with: lua54,
   dependencies: system_deps, c_args: cc.get_supported_arguments('-Werror=return-type'),
   install: true)
 lua_dep = declare_dependency(link_with: lua_host, include_directories: public_include,
   dependencies: system_deps)
 meson.override_dependency('packsanity-lua', lua_dep)
-pkg.generate(lua_host, filebase: 'packsanity-lua', name: 'PackSanity Lua',
+cpp_runtime = host_machine.system() in ['darwin', 'freebsd', 'android'] ? '-lc++' : '-lstdc++'
+pkg.generate(lua_host, libraries_private: [cpp_runtime], filebase: 'packsanity-lua', name: 'PackSanity Lua',
   description: 'Bounded PopTracker Lua host', subdirs: '.')
 lua_runner = executable('packsanity-lua', 'native/src/packsanity_lua.c',
   dependencies: lua_dep, install: true)

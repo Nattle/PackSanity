@@ -71,8 +71,7 @@ class SignalStationPackTest {
         val archive = JvmDirectoryPackageArchive(File("../tests/fixtures/signal-station"))
         val pack =
             PackSanityPackParser(logger = NoOpPopLogger).load(archive, "standard").getOrThrow()
-        val workshop = pack.locations.single { it.name == "Workshop" }
-        val survey = workshop.children.single { it.name == "Survey Terminal" }
+        val survey = pack.locations.single { it.name == "Survey Terminal" }
         val section = survey.sections.single()
         assertTrue(section.isUnnamed)
         assertTrue(section.clearAsGroup)

@@ -202,170 +202,8 @@ def lua_strings(values: list[str]) -> str:
     return "{" + ",".join(lua_string(value) for value in values) + "}"
 
 
-def json_value(value: object, default: int = 0) -> int:
-    if isinstance(value, bool):
-        return int(value)
-    if isinstance(value, (int, float)):
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return default
-    return default
-
-
-def json_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str) and value.lower() in {"true", "false"}:
-        return value.lower() == "true"
-    return default
-
-
-def codes(value: object) -> list[str]:
-    if isinstance(value, str):
-        return [code.strip() for code in value.split(",") if code.strip()]
-    if isinstance(value, list):
-        return [code for item in value for code in codes(item)]
-    return []
-
-
-def slug(value: str) -> str:
-    return re.sub(r"(^-+|-+$)", "", re.sub(r"[^a-z0-9]+", "-", value.lower())) or "unnamed"
-
-
-def read_json(contents: bytes) -> object:
-    try:
-        return json.loads(remove_jsonc(contents.decode("utf-8-sig")))
-    except (UnicodeDecodeError, json.JSONDecodeError, PackError):
-        return None
-
-
-def item_seed_source(path: str, records: list[dict]) -> list[str]:
-    statements = []
-    for index, item in enumerate(records):
-        if not isinstance(item, dict):
-            continue
-        item_type = item.get("type") if isinstance(item.get("type"), str) else "unknown"
-        base_codes = codes(item.get("codes"))
-        stages = item.get("stages") if isinstance(item.get("stages"), list) else []
-        stage_codes = [] if item_type == "composite_toggle" else [code for stage in stages if isinstance(stage, dict) for code in codes(stage.get("codes"))]
-        all_codes = list(dict.fromkeys(base_codes + stage_codes))
-        name = item.get("name") if isinstance(item.get("name"), str) else f"Item {index}"
-        item_id = all_codes[0] if all_codes else slug(name)
-        stage_table = []
-        for stage in stages:
-            if isinstance(stage, dict):
-                stage_table.append("{codes=" + lua_strings(codes(stage.get("codes"))) + ",inherit=" + ("true" if json_bool(stage.get("inherit_codes"), True) else "false") + "}")
-        max_quantity = json_value(item.get("max_quantity"), -1)
-        initially_active = json_bool(item.get("initial_active_state"), False)
-        allow_disabled = json_bool(item.get("allow_disabled"), True)
-        arguments = [
-            lua_string(path), lua_string(item_id), lua_string(item_type), str(max_quantity),
-            "true" if initially_active else "false", "true" if allow_disabled else "false",
-            str(json_value(item.get("initial_stage_idx"))), str(json_value(item.get("initial_quantity"))),
-            str(json_value(item.get("min_quantity"))), str(json_value(item.get("increment"), 1)),
-            str(json_value(item.get("decrement"), 1)), lua_string(item.get("img") if isinstance(item.get("img"), str) else ""),
-            lua_strings(base_codes), "{" + ",".join(stage_table) + "}",
-            "true" if json_bool(item.get("loop"), False) or item_type == "progressive_toggle" else "false",
-            lua_string(item["base_item"]) if isinstance(item.get("base_item"), str) else "nil",
-            lua_string(item["item_left"]) if isinstance(item.get("item_left"), str) else "nil",
-            lua_string(item["item_right"]) if isinstance(item.get("item_right"), str) else "nil",
-        ]
-        statements.append("PackSanityStageItem(" + ",".join(arguments) + ")")
-    return statements
-
-
-def location_seed_source(path: str, records: list[dict]) -> list[str]:
-    statements: list[str] = []
-
-    def visit(location: dict, parents: list[str], ordinal: int, parent_id: str | None = None) -> None:
-        name = location.get("name") if isinstance(location.get("name"), str) else f"Location {ordinal}"
-        location_path = parents + [name]
-        location_id = "location/" + "/".join(slug(part) for part in location_path)
-        alias = "@" + "/".join(location_path)
-        # Register the parent before its sections, including parents with no sections.
-        arguments = [
-            lua_string(path), lua_string(location_id), "0", lua_strings([alias]), "false",
-            "{}", "nil", "false", "true", "false",
-            lua_string(parent_id) if parent_id is not None else "nil",
-        ]
-        statements.append("PackSanityStageLocation(" + ",".join(arguments) + ")")
-        sections = location.get("sections") if isinstance(location.get("sections"), list) else []
-        for section_index, section in enumerate(sections):
-            if not isinstance(section, dict):
-                continue
-            unnamed = not isinstance(section.get("name"), str)
-            section_name = f"Section {section_index}" if unnamed else section["name"]
-            reference = section.get("ref") if isinstance(section.get("ref"), str) else section_name
-            aliases = [alias + "/"] if unnamed else []
-            aliases.append(alias + "/" + section_name)
-            if reference:
-                aliases.append(reference if reference.startswith("@") else "@" + reference)
-            arguments = [
-                lua_string(path), lua_string(location_id + "/" + slug(reference)),
-                str(json_value(section.get("item_count"), 0 if section.get("hosted_item") else 1)),
-                lua_strings(list(dict.fromkeys(aliases))),
-                "true" if json_bool(section.get("clear_as_group"), False) else "false",
-                lua_strings(codes(section.get("hosted_item"))),
-                "nil", "false", "false", "false", lua_string(location_id),
-            ]
-            statements.append("PackSanityStageLocation(" + ",".join(arguments) + ")")
-        children = location.get("children") if isinstance(location.get("children"), list) else []
-        for child_index, child in enumerate(children):
-            if isinstance(child, dict):
-                visit(child, location_path, child_index, location_id)
-
-    for index, location in enumerate(records):
-        if isinstance(location, dict):
-            visit(location, [], index)
-    return statements
-
-
-def seed_source(files: dict[str, bytes]) -> str:
-    statements = []
-    shapes = {}
-    exact = {}
-    folded = {}
-    for path, contents in sorted(files.items()):
-        exact[path] = "true"
-        folded.setdefault(path.translate(ASCII_LOWER), lua_string(path))
-        start = contents.removeprefix(b"\xef\xbb\xbf").lstrip()[:1]
-        if start not in (b"[", b"{", b"/"):
-            continue
-        document = read_json(contents)
-        if isinstance(document, dict):
-            shapes[path] = "false"
-        if not isinstance(document, list):
-            continue
-        shapes[path] = "true"
-        records = [record for record in document if isinstance(record, dict)]
-        folder = path.split("/", 1)[0].lower()
-        if any(
-            record.keys() & {"codes", "stages", "item_left", "item_right", "max_quantity"}
-            or isinstance(record.get("type"), str)
-            or isinstance(record.get("name"), str) and folder in {"items", "items.json"}
-            for record in records
-        ):
-            statements.extend(item_seed_source(path, records))
-        if any(
-            record.keys() & {"sections", "children", "map_locations", "parent", "access_rules", "visibility_rules"}
-            or isinstance(record.get("name"), str) and (len(record) == 1 or folder in {"locations", "locations.json"})
-            for record in records
-        ):
-            statements.extend(location_seed_source(path, records))
-    layers = "{{" + lua_table(exact) + "," + lua_table(folded) + "}}"
-    setup = f"PackSanitySetDefinitionPaths('', {layers}, {lua_table(shapes)})"
-    return "\n".join([setup, *statements]) + "\n"
-
-
-def lua_table(entries: dict[str, str]) -> str:
-    return "{" + ",".join(f"[{lua_string(key)}]={value}" for key, value in entries.items()) + "}"
-
-
 def run(files: dict[str, bytes], host: str, bootstrap: str, pack_io_limit: int,
-        variant: str, flags: list[str]) -> list[str]:
+        variant: str, flags: list[str], target: str) -> list[str]:
     if not any(path.translate(ASCII_LOWER) == "scripts/init.lua" for path in files):
         raise PackError("pack does not contain scripts/init.lua for the selected variant")
     with tempfile.TemporaryDirectory(prefix="packsanity-pack-") as temp:
@@ -388,12 +226,12 @@ def run(files: dict[str, bytes], host: str, bootstrap: str, pack_io_limit: int,
             command.extend(["--pack-file", f"{path}={destination}"])
             if extension == "lua":
                 module_paths.append(path)
-        staging = root / "packsanity_seed.lua"
-        staging.write_text(seed_source(files), encoding="utf-8")
-        command.extend(["--execute", str(staging)])
+        settings = json.loads(remove_jsonc(files.get("settings.json", b"{}").decode("utf-8-sig")))
+        deferred = settings.get("allow_deferred_logic_update") if isinstance(settings, dict) else None
         startup = root / "packsanity_startup.lua"
         startup.write_text("\n".join([
-            f"Tracker.ActiveVariantUID = {lua_string(variant)}",
+            f"PackSanityConfigureTracker({lua_string(variant)}, {lua_string(target)}, {json.dumps('ap' in flags)})",
+            f"Tracker.AllowDeferredLogicUpdate={json.dumps(deferred)}" if isinstance(deferred, bool) else "",
             f"PackSanitySetArchipelagoFlags({lua_strings(flags)})",
             *(f"PackSanityRegisterPackModule({lua_string(path)})" for path in module_paths),
             "assert(ScriptHost:LoadScript('scripts/init.lua'), __packsanity_last_load_error)",
@@ -433,13 +271,13 @@ def main() -> int:
         if options.pack_io_limit <= 0:
             raise PackError("--pack-io-limit must be positive")
         warnings = api_warnings(selected)
-        warnings.extend(run(selected, host, options.bootstrap, options.pack_io_limit, variant, flags))
+        warnings.extend(run(selected, host, options.bootstrap, options.pack_io_limit, variant, flags, manifest.get("target_poptracker_version", "")))
         report = {"status": "boot_passed", "source": source, "package_uid": manifest["package_uid"], "variant": variant, "warnings": warnings}
         print(json.dumps(report, sort_keys=True) if options.json else f"PASS {manifest['package_uid']} (variant: {variant})")
         for warning in warnings:
             print(f"WARN {warning}", file=sys.stderr)
         return 0
-    except (PackError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+    except (PackError, ValueError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
 

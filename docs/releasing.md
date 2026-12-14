@@ -23,7 +23,7 @@ all platforms. Extract the Maven bundle and configure it as a repository for
   `PythonRuntimeAssets(context).install()`. The AAR includes the runtime for
   `arm64-v8a` with 16 KiB ELF alignment.
 - **iOS.** Use `include/packsanity/lua_host.h` and `include/packsanity/python_host.h` for
-  C interop. Link both static libraries and `Python.framework` from the matching
+  C interop. Link both static libraries, libc++ (`-lc++`) and `Python.framework` from the matching
   `iphoneos` or `iphonesimulator` slice. Embed and sign the framework. Copy the slice's
   `lib` and `modules` into an app resource directory. Give the C bridge that directory as
   Python home and its `modules` subdirectory as the module path.

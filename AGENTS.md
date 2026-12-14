@@ -5,8 +5,13 @@ Keep README.md in sync with changes to supported behavior, developer commands, a
 Update the relevant sections in the same change.
 This repo owns the portable loading/runtime layer. App UI, network clients, catalogs,
 platform preferences and application MVI belong outside it. Do not add sibling-checkout paths,
-application UI dependencies or game-specific loader switches. Synthetic game names belong only
-to tests. Preserve the public PopTracker APIs, APWorld gates, standard PopTracker metadata and PackSanity capability keys.
+application UI dependencies or game-specific loader switches.
+
+Never introduce pack-specific fixes or workarounds in this repository. Use upstream PopTracker
+behavior as the authority for compatibility. Fix shared runtime behavior with a synthetic
+regression test and report pack defects to the user. Synthetic game names belong only to tests.
+
+Preserve the public PopTracker APIs, APWorld gates, standard PopTracker metadata and PackSanity capability keys.
 
 - `loader/src/commonMain`: archive contracts/safety, parser, models, Lua session and APWorld APIs.
 - `native`: bounded Lua C implementation, owned Lua sources, JNI and CPython JSON boundary.

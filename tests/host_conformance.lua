@@ -1,12 +1,14 @@
 -- The contract test stays synthetic so PackSanity never redistributes another author's pack.
-assert(dofile == nil and loadfile == nil)
+assert(dofile == nil and loadfile == nil and load == nil and coroutine == nil)
+assert(os.date('!%Y-%m-%d', 0) == '1970-01-01' and os.time() > 0)
+assert(require('os') == os and os.execute == nil and os.getenv == nil)
 assert(PackSanityIsSandboxed('package.loadlib'))
 
 PackSanityRegisterPackFile('data/value.txt', 'PackSanity\n')
 local file = assert(io.open('./data/value.txt', 'r'))
-assert(file:read('*l') == 'PackSanity')
+assert(file:read('*line') == 'PackSanity')
 assert(io.open('../outside.txt', 'r') == nil)
-assert(io.open('data/value.txt', 'w') == nil)
+assert(not pcall(io.open, 'data/value.txt', 'w'))
 
 do
     -- Pseudoregalia uses the upstream long-form PackIO reads for its rule data.
@@ -16,14 +18,20 @@ do
     assert(readings:read('*number') == 27)
     local position = readings:seek()
     assert(readings:read('*all') == ' tail' and readings:seek() == position)
-    assert(readings:read('*a') == ' tail' and readings:read('*all') == '')
+    assert(not pcall(readings.read, readings, '*a'))
+    assert(readings:read(5) == ' tail' and readings:read('*all') == '')
     readings:seek('set')
-    local lines = readings:lines('*line')
+    io.input(readings)
+    local lines = io.lines()
+    assert(io.input() == readings and io.input() == nil)
     assert(lines() == 'first' and lines() == '27 tail' and lines() == nil)
 end
 
-PackSanitySeedItem('sword', 'toggle', 1, false, true, 0, 0, 0, 1, 1, '', {'sword'}, {}, false, nil, nil, nil)
-assert(Tracker:FindObjectForCode('sword').Name == 'sword')
+PackSanityDefine('items/example.json', [[
+    [{"type":"toggle","codes":"sword"},{"type":"static","codes":"lower_case"}]
+]], {{'sword','sword/'},{'case-sensitive-source','static/'}}, {})
+assert(Tracker:AddItems('items/example.json'))
+assert(Tracker:FindObjectForCode('sword').Type == 'toggle')
 do
     -- The upstream JsonItem setter treats only integer values as signed flags.
     local sword = Tracker:FindObjectForCode('sword')
@@ -35,8 +43,7 @@ do
     sword.Active = nil
     assert(not sword.Active)
 end
-PackSanitySeedItem('case-sensitive-source', 'static', 1, false, false, 0, 0, 0, 1, 1, '', {'lower_case'}, {}, false, nil, nil, nil)
-assert(Tracker:FindObjectForCode('LOWER_CASE').Name == 'case-sensitive-source')
+assert(Tracker:FindObjectForCode('LOWER_CASE').Type == 'static')
 assert(Tracker:ProviderCountForCode('LOWER_CASE') == 1)
 
 local failing_item = Tracker:CreateLuaItem({ Name = 'failing-observer' })
@@ -59,6 +66,7 @@ assert(PackSanityDrainCallbackErrors() == '')
 
 do
     local survey = ScriptHost:CreateLuaItem()
+    survey:Set('active', false)
     survey.Name = 'Survey\30Receiver'
     survey.Icon = ImageReference:FromPackRelativePath('icons/receiver.png')
     survey.PotentialCodes = {'receiver'}
@@ -73,6 +81,9 @@ do
     assert(PackSanityHostedItems('receiver') ==
         table.concat({'receiver', 'Survey Receiver', 'icons/receiver.png', '', '', '2'}, '\30'))
     survey.PotentialCodes = {'receiver_online'}
+    -- Upstream caches provider counts until the next state change.
+    assert(Tracker:ProviderCountForCode('receiver') == 2)
+    survey:Set('revision', 1)
     assert(Tracker:ProviderCountForCode('receiver') == 0)
     assert(Tracker:ProviderCountForCode('receiver_online') == 2)
     PackSanityDispatchClear({})
@@ -101,20 +112,45 @@ PackSanityRunFrame(1.25)
 assert(#elapsed_frames == 2 and elapsed_frames[1] == 0 and elapsed_frames[2] == 1.25)
 assert(ScriptHost:RemoveOnFrameHandler('conformance-frame'))
 
-PackSanitySeedLocation('@test/location', 1, {}, false, {}, AccessibilityLevel.Normal)
+PackSanityDefine('locations/example.json', [[
+    [{"name":"test","sections":[{"name":"location"},{"name":"default-accessibility","access_rules":["key"]}]}]
+]], {}, {'@test/location','@test/default-accessibility'})
+assert(Tracker:AddLocations('locations/example.json'))
+do
+    PackSanityDefine('extra.json', [[
+        [{"name":"test","sections":[{"name":"gate","access_rules":["sword"]}]}]
+    ]], {}, {'gate'})
+    assert(Tracker:AddLocations('extra.json'))
+    local gate = Tracker:FindObjectForCode('@test[1]/gate')
+    assert(gate.FullID == 'test[1]/gate')
+    local sword = Tracker:FindObjectForCode('sword')
+    local calls = {}
+    ScriptHost:AddWatchForCode('z', 'sword', function(code)
+        table.insert(calls, code)
+        ScriptHost:RemoveWatchForCode('z')
+    end)
+    ScriptHost:AddWatchForCode('a', '*', function() table.insert(calls, '*') end)
+    sword.Active = false
+    assert(table.concat(calls, ',') == 'sword,*')
+    ScriptHost:RemoveWatchForCode('a')
+    assert(gate.AccessibilityLevel == AccessibilityLevel.None)
+    sword.Active = true
+    assert(gate.AccessibilityLevel == AccessibilityLevel.Normal)
+    PackSanityDefine('layout.json', '{"root":{"type":"item","item":"sword"}}')
+    assert(Tracker:AddLayouts('layout.json') and Tracker:AddLayouts('layout.json'))
+end
 assert(ScriptHost:AddOnLocationSectionChangedHandler('conformance-location', function() location_changed = location_changed + 1 end))
 assert(PackSanityChangeLocationSectionState('@test/location', 'primary'))
 assert(location_changed == 1)
 
-PackSanitySeedLocation('@test/default-accessibility', 1, {}, false, {})
 local default_accessibility = Tracker:FindObjectForCode('@test/default-accessibility')
 assert(default_accessibility.AccessibilityLevel == AccessibilityLevel.None)
 local state_field_separator = string.char(30)
 PackSanitySetLocationAccessibility('@test/default-accessibility' .. state_field_separator .. AccessibilityLevel.Normal)
 assert(default_accessibility.AccessibilityLevel == AccessibilityLevel.Normal)
-default_accessibility.AccessibilityLevel = AccessibilityLevel.Partial
+assert(not pcall(function() default_accessibility.AccessibilityLevel = AccessibilityLevel.Partial end))
 PackSanitySetLocationAccessibility('@test/default-accessibility' .. state_field_separator .. AccessibilityLevel.Cleared)
-assert(default_accessibility.AccessibilityLevel == AccessibilityLevel.Partial)
+assert(default_accessibility.AccessibilityLevel == AccessibilityLevel.Cleared)
 PackSanityResetTrackerObjects()
 assert(default_accessibility.AccessibilityLevel == AccessibilityLevel.None)
 

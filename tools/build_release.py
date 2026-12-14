@@ -25,6 +25,7 @@ PYTHON_SERIES = ".".join(PYTHON_VERSION.split(".")[:2])
 SOURCE = PYTHON / "inputs" / f"Python-{PYTHON_VERSION}"
 NATIVE = ROOT / "native"
 LUA = NATIVE / "vendor/lua-5.4.9"
+POPTRACKER = NATIVE / "vendor/poptracker"
 ANDROID_HOST = "aarch64-linux-android"
 ANDROID_NDK = "27.3.13750724"  # Also pinned by CPython 3.13's Android environment script.
 ANDROID_CMAKE = "3.22.1"
@@ -82,7 +83,7 @@ def android(python, payload, sdk):
         f"-DCMAKE_MAKE_PROGRAM={ninja}",
         f"-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake",
         "-DCMAKE_BUILD_TYPE=Release", "-DANDROID_ABI=arm64-v8a", "-DANDROID_PLATFORM=android-27",
-        "-DANDROID_STL=none", f"-DPYTHON_PREFIX={prefix}")
+        "-DANDROID_STL=c++_static", f"-DPYTHON_PREFIX={prefix}")
     run(cmake, "--build", build)
     staged = BUILD / "release-inputs/android"
     reset(staged)
@@ -123,7 +124,8 @@ def ios(python, payload, destination):
         "--build-python", python, "--output", frameworks)
     shutil.copytree(NATIVE / "include", destination / "include")
     notices(destination)
-    excluded = {"lua", "luac", "liolib", "loslib", "ldblib", "linit"}
+    excluded = {"lua", "luac", "liolib", "ldblib", "linit"}
+    core_sources = [NATIVE / "src/poptracker.cpp", *sorted((POPTRACKER / "core").glob("*.cpp"))]
     lua_sources = [source for source in sorted(LUA.glob("*.c")) if source.stem not in excluded]
     for sdk, triple in (("iphoneos", "arm64-apple-ios15.0"), ("iphonesimulator", "arm64-apple-ios15.0-simulator")):
         target = destination / sdk
@@ -138,7 +140,7 @@ def ios(python, payload, destination):
         objects = BUILD / f"release-inputs/{sdk}-objects"
         reset(objects)
         libraries = {
-            "libpacksanity_lua.a": [NATIVE / "src/lua_host.c", *lua_sources],
+            "libpacksanity_lua.a": [NATIVE / "src/lua_host.c", *lua_sources, *core_sources],
             "libpacksanity_python.a": [NATIVE / "src/python_host.c"],
         }
         for name, sources in libraries.items():
@@ -147,6 +149,8 @@ def ios(python, payload, destination):
                 obj = objects / f"{source.stem}.o"
                 run("xcrun", "--sdk", sdk, "clang", "-target", triple,
                     "-isysroot", sdkroot,
+                    *(["-std=c++17", "-I", POPTRACKER] if source.suffix == ".cpp" else []),
+                    *(["-DLUA_USE_IOS"] if source.stem == "loslib" else []),
                     "-O2", "-I", NATIVE / "include", "-I", LUA, "-DLUA_USE_C89",
                     "-I", target / "Python.framework/Headers", "-c", source, "-o", obj)
                 outputs.append(obj)
@@ -187,6 +191,7 @@ def release_manifest(release, version, files):
         "universalTracker": LOCK["universalTracker"],
         "adapter": LOCK["adapter"],
         "lua": "5.4.9",
+        "poptracker": "0.36.0",
         "artifacts": [
             {"file": path.name, "targets": targets, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
             for path, targets in files

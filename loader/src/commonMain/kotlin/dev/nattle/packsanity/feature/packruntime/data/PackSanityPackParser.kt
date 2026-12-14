@@ -338,7 +338,7 @@ class PackSanityPackParser(
                 .toSet()
         val items = linkedMapOf<String, List<RawItem>>()
         val locations = linkedMapOf<String, List<RawLocation>>()
-        val jsonShapes = mutableMapOf<String, Boolean>()
+        val definitions = mutableMapOf<String, String>()
         for (path in paths) {
             val source = archive.readText(path) ?: continue
             val start = source.removePrefix("\uFEFF").trimStart().firstOrNull()
@@ -347,11 +347,8 @@ class PackSanityPackParser(
                 PackJson.parseToJsonElement(jsoncNormalizer.prepare(source))
             }
                 .getOrNull()
-            when (json) {
-                is JsonArray -> jsonShapes[path] = true
-                is JsonObject -> jsonShapes[path] = false
-                else -> continue
-            }
+            if (json !is JsonArray && json !is JsonObject) continue
+            definitions[path] = json.toString()
             if (json !is JsonArray || json.isEmpty()) continue
             val array = json
             val requested = explicit[path].orEmpty()
@@ -389,7 +386,7 @@ class PackSanityPackParser(
                     .onSuccess { locations[path] = it }
             }
         }
-        return LuaDefinitionCandidates(lookup.withJsonShapes(jsonShapes), items, locations)
+        return LuaDefinitionCandidates(lookup.withDefinitions(definitions), items, locations)
     }
 
     internal fun buildLuaDefinitions(

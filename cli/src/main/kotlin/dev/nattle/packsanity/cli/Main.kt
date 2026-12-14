@@ -135,6 +135,7 @@ fun main(args: Array<String>) = runBlocking {
                     .getOrThrow()
             val session = loaded.luaSession
             try {
+                val callbackErrors = linkedSetOf<String>()
                 fixture?.get("events")?.jsonArray?.forEach { raw ->
                     val event = raw.jsonObject
                     when (val type = event.string("type")) {
@@ -197,12 +198,9 @@ fun main(args: Array<String>) = runBlocking {
                         else -> error("Unknown fixture event type: $type")
                     }
                     session.runFrame()
-                    val errors = session.drainCallbackErrors()
-                    require(errors.isEmpty()) { "Callback failed: ${errors.joinToString()}" }
+                    callbackErrors += session.drainCallbackErrors()
                 }
                 session.runFrame()
-                val errors = session.drainCallbackErrors()
-                require(errors.isEmpty()) { "Pack callback failed: ${errors.joinToString()}" }
                 // Reparse actual registrations after callbacks, including replacement layouts.
                 val model = loaded.resolver.resolve(session.registeredPaths())
                 val locationSections = sections(model.locations)
@@ -236,13 +234,17 @@ fun main(args: Array<String>) = runBlocking {
                         .orEmpty()
                         .keys
                         .associateWith(session::providerCountForCode)
+                // Provider lookups can also invoke pack callbacks. Drain after the last query.
+                callbackErrors += session.drainCallbackErrors()
+                val diagnostics =
+                    model.diagnostics + callbackErrors.map { "Pack callback failed: $it" }
                 val report = buildJsonObject {
                     put("variant", uid)
                     put("game", model.pack.gameName)
                     put("items", model.items.size)
                     put("maps", model.maps.size)
                     put("sections", locationSections.size)
-                    put("diagnostics", strings(model.diagnostics))
+                    put("diagnostics", strings(diagnostics))
                     put(
                         "registeredFiles",
                         strings(session.registeredPaths().events.map { it.path }),
@@ -272,14 +274,14 @@ fun main(args: Array<String>) = runBlocking {
                     )
                 }
                 if (!jsonOutput) {
-                    model.diagnostics.forEach { System.err.println("DIAGNOSTIC [$uid] $it") }
+                    diagnostics.forEach { System.err.println("DIAGNOSTIC [$uid] $it") }
                     report.getValue("missingImages").jsonArray.forEach {
                         System.err.println("MISSING IMAGE [$uid] ${it.jsonPrimitive.content}")
                     }
                 }
                 if (strict) {
-                    require(model.diagnostics.isEmpty()) {
-                        "Pack diagnostics: ${model.diagnostics}"
+                    require(diagnostics.isEmpty()) {
+                        "Pack diagnostics: $diagnostics"
                     }
                     for (key in listOf("unresolvedReferences", "missingImages")) require(
                         report.getValue(key).jsonArray.isEmpty()

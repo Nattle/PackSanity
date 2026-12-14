@@ -10,7 +10,7 @@ if [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
 usage: test-pack.sh PACK_DIRECTORY_OR_ZIP [--variant UID | --all-variants] [--fixture JSON] [--strict] [--json]
 Run native Lua registration discovery, parse the registered pack, and exercise callbacks.
 --fixture replays connection/item/hint events and asserts the resulting model/runtime state.
---strict fails on diagnostics, unresolved references or missing map images.
+--strict fails on callback errors, parser diagnostics, unresolved references or missing map images.
 See docs/testing.md for scenarios and pass criteria.
 USAGE
     exit 0

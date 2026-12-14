@@ -44,38 +44,15 @@ end
 
 function PackSanityLocationHighlights(_)
 local records = {}
-local seen = {}
-for _, object in pairs(tracker_objects) do
-    if object.__packsanity_location_placeholder then
-        object = find_location_reference(object.__packsanity_location_id) or object
-    end
-    local id = object.__packsanity_location_id
-    if id and not seen[id] then
-        seen[id] = true
-        table.insert(records, id..'\30'..tostring(object.Highlight or Highlight.None))
-    end
+for id, section in pairs(sections_by_id) do
+    table.insert(records, id..'\30'..tostring(section.Highlight))
 end
 table.sort(records)
 return table.concat(records, '\31')
 end
 
 function PackSanityEvaluateRule(encoded)
-local function invoke()
-    local parts = {}
-    for part in string.gmatch(encoded, '([^\31]+)') do table.insert(parts, part) end
-    local function_name = table.remove(parts, 1)
-    local callback = _G[function_name]
-    if type(callback) ~= 'function' then
-        error('Lua function was not found: '..tostring(function_name))
-    end
-    return callback(table.unpack(parts))
-end
-local ok, result = pcall(invoke)
-if not ok then
-    table.insert(callback_errors, tostring(result))
-    return 0
-end
-return result
+    return core.rule((encoded:gsub('\31', '|')))
 end
 
 function PackSanityProviderCountForRule(code) return Tracker:ProviderCountForCode(code) end
@@ -91,16 +68,7 @@ for record in string.gmatch(encoded or '', '[^\29]+') do
         ok, result = pcall(PackSanityProviderCountForRule, value)
     end
     if ok then
-        -- Lua access functions normally return booleans. Preserve the same PopTracker
-        -- coercion used by the single-rule bridge instead of letting tonumber(true) turn a
-        -- visible rule into zero in the bulk snapshot.
-        local numeric_result
-        if type(result) == 'boolean' then
-            numeric_result = result and 1 or 0
-        else
-            numeric_result = tonumber(result) or 0
-        end
-        table.insert(records, key..'\28'..tostring(numeric_result))
+        table.insert(records, key..'\28'..tostring(result))
     elseif result ~= nil then
         table.insert(callback_errors, tostring(result))
         table.insert(records, key..'\28'..'0')

@@ -60,8 +60,8 @@ publishing {
             url = "https://github.com/Nattle/PackSanity"
             licenses {
                 license {
-                    name = "MIT License"
-                    url = "https://opensource.org/licenses/MIT"
+                    name = "GNU General Public License v3.0 only"
+                    url = "https://www.gnu.org/licenses/gpl-3.0.html"
                 }
             }
         }
