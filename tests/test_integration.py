@@ -129,7 +129,76 @@ class LoadingIntegrationTest(unittest.TestCase):
         for variant in report['variants']:
             self.assertEqual(variant['items'],1)
             self.assertEqual(variant['highlights']['area/chest'],1)
-        self.assertIn('PackSanity callback fixture',result.stderr)
+        self.assertEqual('', result.stderr)
+        verbose = self.run_pack('--verbose', '--json')
+        self.assertEqual(0, verbose.returncode, verbose.stderr)
+        self.assertEqual('passed', json.loads(verbose.stdout)['status'])
+        self.assertIn('PackSanity callback fixture', verbose.stderr)
+
+    def test_quiet_pack_report(self):
+        result = self.run_pack('--all-variants')
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('', result.stderr)
+        self.assertNotIn('PackSanity callback fixture', result.stdout)
+        self.assertEqual(['Pack report', 'Warnings (0)', '  None', 'Errors (0)', '  None'],
+                         result.stdout.splitlines()[-5:])
+
+    def test_pack_wrapper_groups_repeated_native_and_section_warnings(self):
+        pack = Path(self.temp.name) / 'grouped'
+        shutil.copytree(ROOT / 'tests/fixtures/callback-pack', pack)
+        (pack / 'scripts/init.lua').write_text("""
+            print('optional record skipped')
+            Tracker:AddLayouts('layout.json')
+            Tracker:AddLayouts('layout.json')
+            Tracker:AddLocations('locations/main.json')
+        """)
+        (pack / 'layout.json').write_text('{"panel":{"type":"container"}}')
+        (pack / 'locations/main.json').write_text(json.dumps([
+            {'name': 'Area', 'sections': [{'name': name, 'ref': 'Missing/' + name}
+                                          for name in ('Chest', 'Door')]}
+        ]))
+        result = subprocess.run([str(ROOT / 'test-pack.sh'), str(pack), '--all-variants', '--strict'],
+                                text=True, capture_output=True, timeout=300)
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertNotIn('optional record skipped', result.stdout + result.stderr)
+        self.assertNotIn('BUILD SUCCESSFUL', result.stdout + result.stderr)
+        warnings, errors = result.stderr.split('Errors (2)')
+        self.assertIn('Warnings (1)', warnings)
+        self.assertEqual(1, warnings.count('replacing existing layout "panel"'))
+        self.assertIn('[standard, alternate] Unresolved: Missing/{Chest, Door}', errors)
+
+    def test_report_collects_warnings_and_errors_across_variants(self):
+        pack = Path(self.temp.name) / 'mixed-results'
+        shutil.copytree(ROOT / 'tests/fixtures/callback-pack', pack)
+        (pack / 'scripts/init.lua').write_text('''
+            print('skipping an optional record')
+            if Tracker.ActiveVariantUID == 'standard' then error('init failed') end
+            Tracker:AddLocations('locations/main.json')
+            Tracker:AddMaps('maps.json')
+        ''')
+        (pack / 'locations/main.json').write_text(json.dumps([
+            {'name': 'Area', 'sections': [{'name': 'Alias', 'ref': 'Missing/Chest'}]}
+        ]))
+        (pack / 'maps.json').write_text('[{"name":"Area","img":"missing.png"}]')
+        result = self.run_pack('--all-variants', pack=pack)
+        self.assertEqual(1, result.returncode)
+        self.assertIn('FAIL  standard', result.stdout)
+        self.assertIn('PASS  alternate', result.stdout)
+        self.assertNotIn('skipping an optional record', result.stderr + result.stdout)
+        warnings, errors = result.stderr.split('Errors (1)')
+        self.assertIn('Warnings (2)', warnings)
+        self.assertEqual(1, warnings.count('Missing/Chest'))
+        self.assertIn('[alternate] Map image missing for Area: missing.png', warnings)
+        self.assertIn('[standard]', errors)
+        self.assertIn('init failed', errors)
+        strict = self.run_pack('--all-variants', '--strict', '--json', pack=pack)
+        self.assertEqual(1, strict.returncode)
+        report = json.loads(strict.stdout)
+        self.assertEqual('failed', report['status'])
+        self.assertEqual(3, len(report['errors']))
+        self.assertEqual(['alternate'], [v['variant'] for v in report['variants']])
+        self.assertIn('Warnings (0)', strict.stderr)
+        self.assertIn('Errors (3)', strict.stderr)
 
     def test_computed_registrations_activate_objects_immediately(self):
         pack = Path(self.temp.name) / 'computed'
@@ -590,7 +659,8 @@ class LoadingIntegrationTest(unittest.TestCase):
 
         strict = self.run_pack(*options, '--strict', pack=pack)
         self.assertNotEqual(strict.returncode, 0)
-        self.assertIn('FAIL Pack diagnostics:', strict.stderr)
+        self.assertIn('Errors (', strict.stderr)
+        self.assertEqual(1, strict.stderr.count('item observer failed'))
         self.assertIn('item observer failed', strict.stderr)
 
     def test_uncaught_init_error_still_fails_normal_check(self):

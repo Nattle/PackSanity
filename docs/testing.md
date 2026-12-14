@@ -81,6 +81,13 @@ new inventory and check snapshot.
 
 Pass a ZIP or unpacked directory. The default is the pack's default variant. Use
 `--variant UID` to choose one variant or `--all-variants` to check each variant.
+Each selected variant runs even if an earlier one fails. The text report lists
+warnings and errors, counting identical messages once across variants. Braces group
+unresolved sections under the same parent. Native log notices remain advisory
+even in strict mode.
+Use `--verbose` to include build progress and Lua `print` output on stderr.
+A failed build always shows its log.
+
 The checker discovers Lua registrations, starts a fresh session, runs frame handlers,
 and reparses files registered by callbacks. Recoverable callback errors appear once per
 distinct message in each variant's `diagnostics`. Normal checks continue replaying events.
@@ -107,8 +114,12 @@ player or team number. [Example with a provider count, location mapping, and hin
 | `set_reply` | `key`, `value`, optional `old_value` |
 | `bounced` | `packet` |
 
-The JSON report contains `status`, `pack`, and a `variants` array. Per-variant fields
-available in `expect` are `variant`, `game`, `items`, `maps`, `sections`, `diagnostics`,
+The JSON report contains `status`, `pack`, and a `variants` array. When variant checks
+fail, `status` is `failed` and `errors` lists the failures. Variants that could not
+initialize have no model in `variants`. The optional `warnings` array lists
+advisories. The text failure report goes to stderr.
+
+Per-variant fields available in `expect` are `variant`, `game`, `items`, `maps`, `sections`, `diagnostics`,
 `registeredFiles`, `mappedLocations`, `highlights`, `providerCounts`, `unresolvedReferences`,
 and `missingImages`. Provider counts are queried for codes listed in
 `expect.providerCounts`.

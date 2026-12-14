@@ -72,7 +72,7 @@ fun main(args: Array<String>) = runBlocking {
             return@runBlocking
         }
         require(args.isNotEmpty()) {
-            "usage: test-pack.sh PACK [--variant UID | --all-variants] [--fixture JSON] [--strict] [--json]"
+            "usage: test-pack.sh PACK [--variant UID | --all-variants] [--fixture JSON] [--strict] [--json] [--verbose]"
         }
         val file = File(args[0]).absoluteFile
         require(file.exists()) { "Pack does not exist: $file" }
@@ -81,6 +81,7 @@ fun main(args: Array<String>) = runBlocking {
         var all = false
         var strict = false
         var jsonOutput = false
+        var verbose = false
         var index = 1
         while (index < args.size) {
             when (val option = args[index++]) {
@@ -95,6 +96,7 @@ fun main(args: Array<String>) = runBlocking {
                             .jsonObject
                 "--all-variants" -> all = true
                 "--json" -> jsonOutput = true
+                "--verbose" -> verbose = true
                 "--strict" -> strict = true
                 else -> error("Unknown option: $option")
             }
@@ -123,12 +125,14 @@ fun main(args: Array<String>) = runBlocking {
                 "Unknown variant: $selected"
             }
         }
-        val reports = variants.map { uid ->
+        val summary = PackSummary()
+        if (!jsonOutput) println(file.name)
+        suspend fun checkVariant(uid: String): JsonObject {
             val loaded =
                 LuaTrackerPackageLoader(
                         parser,
                         LuaPackRuntimeLoader(
-                            runtimeFactory = LuaPackRuntimeFactory { NativeLuaPackRuntime() }
+                            runtimeFactory = LuaPackRuntimeFactory { checkerRuntime(verbose) }
                         ),
                     )
                     .load(archive, uid)
@@ -222,8 +226,8 @@ fun main(args: Array<String>) = runBlocking {
                                 key !in locationIds(model.locations)
                         }
                         .keys
-                require(unknownHighlights.isEmpty()) {
-                    "Highlight targets do not resolve: $unknownHighlights"
+                if (unknownHighlights.isNotEmpty()) {
+                    summary.errors.add(uid, "Highlight targets do not resolve: $unknownHighlights")
                 }
                 val providers =
                     fixture
@@ -273,53 +277,102 @@ fun main(args: Array<String>) = runBlocking {
                         ),
                     )
                 }
-                if (!jsonOutput) {
-                    diagnostics.forEach { System.err.println("DIAGNOSTIC [$uid] $it") }
+                val issues = if (strict) summary.errors else summary.warnings
+                diagnostics.forEach { issues.add(uid, it) }
+                // Both lists normally have detailed parser diagnostics. Keep strict mode
+                // effective even when the parser supplies only the underlying model flags.
+                if (model.diagnostics.isEmpty()) {
                     report.getValue("missingImages").jsonArray.forEach {
-                        System.err.println("MISSING IMAGE [$uid] ${it.jsonPrimitive.content}")
+                        issues.add(uid, "Missing map image: ${it.jsonPrimitive.content}")
                     }
-                }
-                if (strict) {
-                    require(diagnostics.isEmpty()) {
-                        "Pack diagnostics: $diagnostics"
-                    }
-                    for (key in listOf("unresolvedReferences", "missingImages")) require(
-                        report.getValue(key).jsonArray.isEmpty()
-                    ) {
-                        "$key: ${report[key]}"
-                    }
+                    locationSections
+                        .filterNot { it.isReferenceResolved }
+                        .forEach {
+                            issues.add(uid, "Unresolved section: ${it.ref}")
+                        }
                 }
                 val expected = fixture?.get("expect")?.jsonObject.orEmpty()
                 for ((key, value) in expected) {
                     val actual = report[key] ?: error("Unsupported expectation: $key")
                     if (value is JsonObject) {
-                        for ((entry, wanted) in value) require(actual.jsonObject[entry] == wanted) {
-                            "$key.$entry mismatch: expected $wanted, actual ${actual.jsonObject[entry]}"
+                        for ((entry, wanted) in value) if (actual.jsonObject[entry] != wanted) {
+                            summary.errors.add(
+                                uid,
+                                "$key.$entry mismatch: expected $wanted, actual ${actual.jsonObject[entry]}",
+                            )
                         }
-                    } else
-                        require(actual == value) {
-                            "$key mismatch: expected $value, actual $actual"
-                        }
+                    } else if (actual != value) {
+                        summary.errors.add(uid, "$key mismatch: expected $value, actual $actual")
+                    }
                 }
-                report
+                return report
             } finally {
                 session.close()
             }
         }
-        val result = buildJsonObject {
-            put("status", "passed")
-            put("pack", file.path)
-            put("variants", JsonArray(reports))
-        }
-        if (jsonOutput) println(json.encodeToString(JsonObject.serializer(), result))
-        else
-            reports.forEach {
-                println(
-                    "PASS ${it["game"]?.jsonPrimitive?.content} variant=${it["variant"]} items=${it["items"]} maps=${it["maps"]} sections=${it["sections"]}"
-                )
+        val reports = variants.mapNotNull { uid ->
+            val report =
+                try {
+                    checkVariant(uid)
+                } catch (failure: Exception) {
+                    summary.errors.add(uid, failure.message ?: failure.javaClass.simpleName)
+                    null
+                }
+            if (!jsonOutput) {
+                val status = if (summary.errors.containsVariant(uid)) "FAIL" else "PASS"
+                val counts =
+                    report
+                        ?.let {
+                            "  ${it["items"]} items, ${it["maps"]} maps, ${it["sections"]} sections"
+                        }
+                        .orEmpty()
+                println("$status  ${uid.ifBlank { "default" }}$counts")
             }
+            report
+        }
+        summary.collectNativeMessages()
+        if (jsonOutput) {
+            val result = buildJsonObject {
+                put("status", if (summary.failed) "failed" else "passed")
+                put("pack", file.path)
+                put("variants", JsonArray(reports))
+                if (summary.warnings.size > 0) put("warnings", strings(summary.warnings.lines()))
+                if (summary.failed) put("errors", strings(summary.errors.lines()))
+            }
+            println(json.encodeToString(JsonObject.serializer(), result))
+        }
+        if (!jsonOutput || summary.failed) summary.printReport()
+        if (summary.failed) exitProcess(1)
     } catch (error: Throwable) {
-        System.err.println("FAIL ${error.message}")
+        if (args.firstOrNull() == "inspect-world") System.err.println("FAIL ${error.message}")
+        else
+            PackSummary().apply {
+                errors.add(null, error.message ?: error.javaClass.simpleName)
+                printReport()
+            }
         exitProcess(1)
     }
+}
+
+// Keep the embedded runtime's output policy unchanged. Preserve __tostring side effects.
+private fun checkerRuntime(verbose: Boolean): NativeLuaPackRuntime {
+    val runtime = NativeLuaPackRuntime()
+    if (!verbose) {
+        try {
+            runtime.execute(
+                """
+                local convert, argument = tostring, select
+                function print(...)
+                    for i = 1, argument('#', ...) do convert(argument(i, ...)) end
+                end
+                """
+                    .trimIndent(),
+                "@packsanity/cli.lua",
+            )
+        } catch (failure: Throwable) {
+            runtime.close()
+            throw failure
+        }
+    }
+    return runtime
 }
