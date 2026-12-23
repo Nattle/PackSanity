@@ -7,6 +7,7 @@
 #include "util.h"
 using nlohmann::json;
 extern void packsanity_callback_error(lua_State*);
+extern bool packsanity_provider_count(lua_State*, const std::string&, int&);
 
 
 const LuaInterface<Tracker>::MethodMap Tracker::Lua_Methods = {
@@ -569,6 +570,8 @@ bool Tracker::AddClasses(const std::string& file) {
 
 int Tracker::ProviderCountForCode(const std::string& code)
 {
+    int projected;
+    if (_hasHostProviders && packsanity_provider_count(_L, code, projected)) return projected;
     if (_providerCountCache.size() > 8192) _providerCountCache.clear();
     // cache this, because inefficient use can make the Lua script hang
     const auto it = _providerCountCache.find(code);

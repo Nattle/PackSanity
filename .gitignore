@@ -9,3 +9,5 @@ __pycache__/
 **/__pycache__/
 *.pyc
 local.properties
+.DS_Store
+._*

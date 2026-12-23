@@ -21,7 +21,9 @@ and exposes registration results and operations through the existing Lua host.
   interface needed here. The caller supplies the file selected by archive lookup.
 - `core/tracker.*` removes desktop link handling and application globals, keeps
   PackSanity's instruction hook, bounds rule convergence, and exposes registration
-  order to the adapter. Diagnostics go to stderr to preserve JSON output.
+  order to the adapter. It checks for explicit client provider counts before
+  using the upstream item cache. The adapter invalidates rule caches on changes
+  and drops the override when the pack takes ownership. Diagnostics go to stderr to preserve JSON output.
 - The item and location sources include callback error reporting, Lua reference
   and stack fixes, safer numeric handling, and an optional host accessibility
   override. The default comes from the upstream tracker. The headers include
@@ -32,6 +34,21 @@ and exposes registration results and operations through the existing Lua host.
 - The host supplies the restricted libraries from PopTracker's `src/poptracker.cpp`.
   The headless script adapter follows `src/core/scripthost.cpp` for watch dispatch.
   Applications supply frames, AP packets and UI actions.
+
+## Verifying the snapshot
+
+From the PackSanity root, run the following with an upstream checkout that includes
+the pinned commit and its luaglue submodule.
+
+```sh
+python3 tools/verify_poptracker.py /path/to/PopTracker --diff
+```
+
+Use `--luaglue /path/to/luaglue` for a separate clone. The comparison reads Git
+objects at the pin, regardless of the checked-out branch. It expects 38 identical
+files and the 13 adaptations described above. A changed file count or adaptation
+list fails the check. Review the diff even when the list is unchanged, since
+additional edits inside an adapted file still require review.
 
 ## Updating
 

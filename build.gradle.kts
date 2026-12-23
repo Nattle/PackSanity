@@ -9,7 +9,11 @@ plugins {
 
 allprojects {
     group = "dev.nattle.packsanity"
-    version = providers.gradleProperty("releaseVersion").orElse("0.1.4-SNAPSHOT").get()
+    version =
+        providers
+            .gradleProperty("releaseVersion")
+            .orElse(rootProject.file("VERSION.txt").readText().trim())
+            .get()
 }
 
 spotless {

@@ -135,6 +135,7 @@ protected:
     std::map<std::string, Map> _maps;
     std::map<std::string, AccessibilityLevel> _accessibilityCache;
     std::map<std::string, bool> _visibilityCache;
+    bool _hasHostProviders = false;
     std::map<std::string, int> _providerCountCache;
     std::map<const std::string, Object, std::less<>> _objectCache;
     std::list<std::string> _bulkItemUpdates;

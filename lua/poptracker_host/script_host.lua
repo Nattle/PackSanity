@@ -126,8 +126,18 @@ function ScriptHost:AsyncProgress(_) return false end
 
 function PackSanityRunFrame(elapsed) run_handlers(frame_handlers, elapsed or 0) end
 
+function PackSanityClearProviderCounts()
+    for code in pairs(provider_counts) do received_item_cache[code] = nil end
+    provider_counts = {}
+    previous_access = nil
+    core.providers(nil)
+end
+
 function PackSanityProviderCountChanged(code, count)
-received_item_cache[code] = count ~= 0
-run_handlers(code_watchers, nil, code)
+    remember_access()
+    provider_counts[code] = count
+    core.providers(provider_counts)
+    received_item_cache[code] = count ~= 0
+    run_handlers(code_watchers, nil, code)
 end
 

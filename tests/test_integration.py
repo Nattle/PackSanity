@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -17,6 +18,23 @@ SIGNAL_PACK = ROOT / 'tests/fixtures/signal-station'
 SIGNAL_WORLD = ROOT / 'tests/fixtures/signal_station'
 RELAY_TOWER_WORLD = ROOT / 'tests/fixtures/relay_tower'
 SCENARIOS = ROOT / 'tests/scenarios'
+
+
+class ReleaseArchiveTest(unittest.TestCase):
+    def test_bundle_omits_finder_metadata_at_every_depth(self):
+        import runpy
+        archive = runpy.run_path(str(ROOT / "tools/build_release.py"))["archive"]
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "ios"
+            include = source / "include"
+            include.mkdir(parents=True)
+            for path in (source / ".DS_Store", include / ".DS_Store", include / "._header.h",
+                         include / "header.h", include / "_helper.h"):
+                path.touch()
+            target = Path(temp) / "ios.tar.gz"
+            archive(source, target)
+            with tarfile.open(target) as bundle:
+                self.assertCountEqual(bundle.getnames(), ["include", "include/header.h", "include/_helper.h"])
 
 
 class LoadingIntegrationTest(unittest.TestCase):

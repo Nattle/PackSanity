@@ -408,15 +408,17 @@ struct provider_args {
 
 static int set_provider_count(lua_State *lua) {
     struct provider_args *args = lua_touserdata(lua, 1);
-    lua_getglobal(lua, "__packsanity_provider_counts");
-    if (!lua_istable(lua, -1)) return luaL_error(lua, "Provider count table is unavailable");
-    lua_pushinteger(lua, args->count);
-    lua_setfield(lua, -2, args->code);
     lua_getglobal(lua, "PackSanityProviderCountChanged");
     if (lua_isfunction(lua, -1)) {
         lua_pushstring(lua, args->code);
         lua_pushinteger(lua, args->count);
         lua_call(lua, 2, 0);
+    } else {
+        // Counts supplied before the host bootstrap are picked up during registration.
+        lua_getglobal(lua, "__packsanity_provider_counts");
+        if (!lua_istable(lua, -1)) return luaL_error(lua, "Provider count table is unavailable");
+        lua_pushinteger(lua, args->count);
+        lua_setfield(lua, -2, args->code);
     }
     return 0;
 }

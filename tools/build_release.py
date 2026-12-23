@@ -157,21 +157,29 @@ def ios(python, payload, destination):
             run("xcrun", "libtool", "-static", "-o", target / name, *outputs)
 
 
-def host(destination):
+def host(destination, version):
     build = BUILD / "release-inputs/host-meson"
     java_home = os.environ.get("JAVA_HOME") or (BUILD / "java-home.txt").read_text().strip()
     environment = dict(os.environ, JAVA_HOME=java_home)
     run("meson", "setup", "--reconfigure", build, ROOT, "--prefix=/",
-        "--libdir=lib", "-Dpkgconfig.relocatable=true", "-Djni=true", "-Dpython_bridge=false", env=environment)
+        "--libdir=lib", f"-Drelease_version={version}", "-Dpkgconfig.relocatable=true", "-Djni=true", "-Dpython_bridge=false", env=environment)
     run("meson", "compile", "-C", build)
     run("meson", "test", "-C", build, "--print-errorlogs")
     run("meson", "install", "-C", build, "--destdir", destination)
+    metadata = destination / "lib/pkgconfig/packsanity-lua.pc"
+    if f"Version: {version}" not in metadata.read_text().splitlines():
+        raise RuntimeError("Installed Lua pkg-config version differs from the release")
 
 
 def archive(directory, target):
+    def release_entry(info):
+        # Finder metadata can include local paths and makes release bundles machine-specific.
+        name = Path(info.name).name
+        return None if name == ".DS_Store" or name.startswith("._") else info
+
     with tarfile.open(target, "w:gz", compresslevel=6) as bundle:
         for entry in sorted(directory.iterdir()):
-            bundle.add(entry, arcname=entry.name)
+            bundle.add(entry, arcname=entry.name, filter=release_entry)
 
 
 def release_manifest(release, version, files):
@@ -268,7 +276,7 @@ def main():
         files.append((maven_archive, ["kotlinMultiplatform", "jvm", "android-arm64-v8a", "iosArm64", "iosSimulatorArm64"]))
     elif not os.environ.get("JAVA_HOME"):
         run("./gradlew", ":cli:writeJavaHome")
-    host(host_tree)
+    host(host_tree, args.version)
     host_archive = distribution / f"packsanity-{args.version}-lua-{host_target}.tar.gz"
     archive(host_tree, host_archive)
     files.append((host_archive, [host_target]))

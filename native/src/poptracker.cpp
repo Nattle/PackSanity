@@ -17,6 +17,26 @@ void packsanity_callback_error(lua_State* L) {
     lua_pop(L, 1);
 }
 
+// Keep the client counts in Lua's bounded heap. Raw reads cannot invoke pack
+// metamethods in the middle of upstream rule evaluation.
+static char providerKey;
+
+bool packsanity_provider_count(lua_State* L, const std::string& code, int& count) {
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &providerKey);
+    lua_pushlstring(L, code.data(), code.size());
+    lua_rawget(L, -2);
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        const auto lower = JsonItem::toLower(code);
+        lua_pushlstring(L, lower.data(), lower.size());
+        lua_rawget(L, -2);
+    }
+    const bool found = lua_isinteger(L, -1);
+    if (found) count = static_cast<int>(lua_tointeger(L, -1));
+    lua_pop(L, 2);
+    return found;
+}
+
 struct PackSanityTracker {
     Pack pack;
     Tracker tracker;
@@ -111,6 +131,17 @@ struct PackSanityTracker {
         return 1;
     }
 
+    int providers(lua_State* L) {
+        if (!lua_isnil(L, 1)) luaL_checktype(L, 1, LUA_TTABLE);
+        lua_pushvalue(L, 1);
+        lua_rawsetp(L, LUA_REGISTRYINDEX, &providerKey);
+        tracker._hasHostProviders = lua_istable(L, 1);
+        tracker._providerCountCache.clear();
+        tracker._accessibilityStale = true;
+        tracker._visibilityStale = true;
+        return 0;
+    }
+
     int custom(lua_State* L) {
         reserve(2048);
         auto* item = tracker.CreateLuaItem();
@@ -199,6 +230,7 @@ struct PackSanityTracker {
             {"load", call<&PackSanityTracker::load>}, {"custom", call<&PackSanityTracker::custom>},
             {"watch", call<&PackSanityTracker::watch>}, {"clear", call<&PackSanityTracker::clear>},
             {"rule", call<&PackSanityTracker::rule>},
+            {"providers", call<&PackSanityTracker::providers>},
             {"access", call<&PackSanityTracker::access>}, {"change", call<&PackSanityTracker::change>},
             {nullptr, nullptr}
         };

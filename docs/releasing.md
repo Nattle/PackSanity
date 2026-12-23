@@ -32,6 +32,11 @@ all platforms. Extract the Maven bundle and configure it as a repository for
 
 ## Build and verify
 
+Local builds use the development identifier in `VERSION.txt`. The release script supplies
+`--version` to Gradle and the native pkg-config generator and checks the installed
+version before archiving. Replace the example version throughout with the release tag
+without its leading `v`.
+
 Build the mobile and macOS bundles locally on macOS with Xcode, JDK 21, Meson, Ninja,
 Python 3.13 with pip, and Android SDK 37 with build tools 37.0.0, NDK 27.3.13750724,
 and CMake 3.22.1. Set `JAVA_HOME` to the JDK installation.

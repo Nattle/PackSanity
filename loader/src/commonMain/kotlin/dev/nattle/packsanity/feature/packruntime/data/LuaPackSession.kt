@@ -208,8 +208,14 @@ internal constructor(
 
     /** Canonical location-section state after pack Lua and its callbacks have run. */
     fun locationStates(sectionIds: Set<String>): Map<String, LuaLocationState> =
+        readLocationStates("PackSanityLocationStates", sectionIds)
+
+    private fun readLocationStates(
+        function: String,
+        sectionIds: Set<String>,
+    ): Map<String, LuaLocationState> =
         runtime
-            .callString("PackSanityLocationStates", sectionIds.joinToString(RECORD_SEPARATOR))
+            .callString(function, sectionIds.joinToString(RECORD_SEPARATOR))
             .split(RECORD_SEPARATOR)
             .filter(String::isNotEmpty)
             .mapNotNull { record ->
@@ -237,7 +243,7 @@ internal constructor(
         block: () -> T,
     ): Pair<T, Int> {
         beforeNativeCall()
-        val before = locationStates(ids)
+        val before = readLocationStates("PackSanityPreviousLocationStates", ids)
         val changes = mutableSetOf<String>()
         check(stagedLocationChanges == null)
         stagedLocationChanges = changes
@@ -269,13 +275,16 @@ internal constructor(
             }
         beforeNativeCall()
         val changedIds = runtime.callString("PackSanitySetLocationAccessibility", encoded)
+        val staged = stagedLocationChanges
+        if (staged != null) {
+            // Native rules can change a section before its explicit write. Compare
+            // all touched sections with the pre-update snapshot when the batch ends.
+            staged.addAll(values.keys)
+            return
+        }
         changedIds.split(RECORD_SEPARATOR).filter(String::isNotEmpty).distinct().forEach { id ->
-            val staged = stagedLocationChanges
-            if (staged != null) staged.add(id)
-            else {
-                beforeNativeCall()
-                runtime.callString("PackSanityNotifyLocationAccessibility", id)
-            }
+            beforeNativeCall()
+            runtime.callString("PackSanityNotifyLocationAccessibility", id)
         }
     }
 
@@ -431,8 +440,7 @@ internal constructor(
         // A saved-slot preview may already have installed fallback counts. Remove them before
         // Clear so pack callbacks can read and update the actual provider state.
         runtime.execute(
-            "for code in pairs(__packsanity_provider_counts) do received_item_cache[code]=nil end; " +
-                "__packsanity_provider_counts={}",
+            "PackSanityClearProviderCounts()",
             "@packsanity/archipelago_provider_handoff.lua",
         )
         appliedProviderCounts = emptyMap()

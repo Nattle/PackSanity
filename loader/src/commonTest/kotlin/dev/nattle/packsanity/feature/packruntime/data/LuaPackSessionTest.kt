@@ -106,6 +106,22 @@ class LuaPackSessionTest {
     }
 
     @Test
+    fun notifiesOnceWhenNativeRulesAlreadyClosedTheSectionBeforeStaging() {
+        val runtime = RecordingLuaRuntime()
+        val session = LuaPackSession(runtime)
+        runtime.responses["PackSanityPreviousLocationStates"] = "relay\u001e1\u001e1\u001e6"
+        runtime.responses["PackSanityLocationStates"] = "relay\u001e1\u001e1\u001e0"
+        // The native setter reports no change because the live level is already zero.
+        val (_, notified) =
+            session.stageLocationAccessibility(setOf("relay")) {
+                session.setLocationAccessibility(mapOf("relay" to 0))
+                session.setLocationAccessibility(mapOf("relay" to 0))
+            }
+        assertEquals(1, notified)
+        assertEquals(1, runtime.stringCalls.count { it == "PackSanityNotifyLocationAccessibility" })
+    }
+
+    @Test
     fun handsOffProviderCountsAndReplaysChecksThenItemsInServerOrder() {
         val runtime = RecordingLuaRuntime()
         val session = LuaPackSession(runtime)
@@ -116,7 +132,7 @@ class LuaPackSessionTest {
         runtime.hasItemHandlers = true
         session.beginArchipelagoItemTracking()
         assertTrue(session.usesArchipelagoItemHandlers)
-        assertTrue(runtime.commands.last().contains("__packsanity_provider_counts={}"))
+        assertEquals("PackSanityClearProviderCounts()", runtime.commands.last())
         session.setProviderCounts(mapOf("signal" to 0))
         assertEquals(listOf("signal" to 1), runtime.providerWrites)
 

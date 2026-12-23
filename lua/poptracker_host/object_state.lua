@@ -18,7 +18,19 @@ function PackSanityChangeLocationSectionState(section_id, action)
     return true
 end
 
+-- A provider update immediately invalidates native accessibility. Preserve the
+-- pre-update levels for clients that publish a batch of section transitions.
+local previous_access
+local function remember_access()
+    if previous_access or #location_handlers == 0 then return end
+    previous_access = {}
+    for id, section in pairs(sections_by_id) do
+        previous_access[id] = section.AccessibilityLevel
+    end
+end
+
 function PackSanityResetTrackerObjects()
+    previous_access = nil
     for id, item in pairs(item_objects_by_id) do
         local initial = initial_items[id]
         item.Active = initial[1]
@@ -64,16 +76,22 @@ end
 return table.concat(records, '\31')
 end
 
-function PackSanityLocationStates(ids)
+function PackSanityLocationStates(ids, levels)
 local records = {}
 for id in string.gmatch(ids or '', '[^\31]+') do
     local section = sections_by_id[id]
     if section ~= nil then
         table.insert(records, id..'\30'..tostring(section.ChestCount or 0)..'\30'..
-            tostring(section.AvailableChestCount or 0)..'\30'..tostring(section.AccessibilityLevel or 0))
+            tostring(section.AvailableChestCount or 0)..'\30'..tostring((levels and levels[id]) or section.AccessibilityLevel or 0))
     end
 end
 return table.concat(records, '\31')
+end
+
+function PackSanityPreviousLocationStates(ids)
+    local levels = previous_access
+    previous_access = nil
+    return PackSanityLocationStates(ids, levels)
 end
 
 -- Explicit client overrides are staged separately from PopTracker's own

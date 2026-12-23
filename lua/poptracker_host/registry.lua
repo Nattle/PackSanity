@@ -10,7 +10,9 @@ local pack_files, folded_files = {}, {}
 local tracker_methods = {}
 PackSanityConfigureTracker = core.configure
 received_item_cache = received_item_cache or {}
-__packsanity_provider_counts = __packsanity_provider_counts or {}
+local provider_counts = __packsanity_provider_counts or {}
+__packsanity_provider_counts = nil
+if next(provider_counts) then core.providers(provider_counts) end
 
 local registered_paths = {}
 local registered_load_events = {}
@@ -26,13 +28,6 @@ bounced = {}, clear = {}, item = {}, location = {}, retrieved = {}, scout = {}, 
 local ap_commands = {}
 local ui_hints = {}
 local callback_errors = {}
-
--- JSON item lookup treats item codes case-insensitively. Released packs may mix casing between
--- declarations and rules (for example, `Shadow_Medallion` vs `shadow_medallion`).
-local function item_code_key(code)
-if type(code) ~= 'string' then return code end
-return string.lower(code)
-end
 
 local function list_contains_identity(items, item)
 for _, existing in ipairs(items) do

@@ -201,3 +201,36 @@ do
 end
 
 assert(PackSanityDrainCallbackErrors() == '')
+
+-- A client without AP item callbacks projects counts into the host. Direct queries
+-- and upstream region rules must observe the same transitions, including cached misses.
+do
+    PackSanityDefine('fallback.json', [[
+        [{"name":"Fallback Gate","access_rules":["SWORD"],"sections":[{"name":"Door"}]}]
+    ]], {}, {'fallback-door'})
+    assert(Tracker:AddLocations('fallback.json'))
+    ScriptHost:AddOnLocationSectionChangedHandler('fallback', function() end)
+    local gate = assert(Tracker:FindObjectForCode('@Fallback Gate'))
+    local sword = assert(Tracker:FindObjectForCode('sword'))
+    sword.Active = false
+    assert(gate.AccessibilityLevel == AccessibilityLevel.None)
+    local function project(count)
+        PackSanityProviderCountChanged('sword', count)
+        assert(Tracker:ProviderCountForCode('SWORD') == count)
+    end
+    project(1)
+    assert(gate.AccessibilityLevel == AccessibilityLevel.Normal, 'fallback region did not open')
+    assert(PackSanityLocationStates('fallback-door'):sub(-1) == '6')
+    assert(PackSanityPreviousLocationStates('fallback-door'):sub(-1) == '0')
+    assert(PackSanityPreviousLocationStates('fallback-door'):sub(-1) == '6')
+    sword.Active = true
+    project(0)
+    assert(gate.AccessibilityLevel == AccessibilityLevel.None, 'fallback zero did not close region')
+    -- The sword change invalidated the upstream cache. Capture the old count
+    -- before replacing it even when the section needs to be evaluated again.
+    assert(PackSanityPreviousLocationStates('fallback-door'):sub(-1) == '6')
+    assert(PackSanityLocationStates('fallback-door'):sub(-1) == '0')
+    PackSanityClearProviderCounts()
+    assert(Tracker:ProviderCountForCode('sword') == 1)
+    assert(gate.AccessibilityLevel == AccessibilityLevel.Normal, 'handoff did not restore item state')
+end
