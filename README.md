@@ -1,8 +1,16 @@
 # PackSanity
 
-PackSanity is a standalone library for loading PopTracker packs and reconstructing Universal Tracker APWorlds. It could be used to embed the tracker runtime in a Kotlin, C application, or use the command-line tools to verify an archive. Applications supply networking, storage, and UI.
+PackSanity is a standalone library for loading PopTracker packs and reconstructing Universal Tracker APWorlds. Embed the runtime in a Kotlin, C, or C++ application, or use the command-line tools to verify an archive. Applications supply networking, storage, and UI.
 
 PackSanity is licensed under [GPL version 3 only](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Use a release
+
+Download matching archives from [GitHub Releases](https://github.com/Nattle/PackSanity/releases).
+Use the Maven archive for Kotlin and Android, the iOS archive for Apple mobile targets,
+and the matching Lua host archive for JVM development on macOS arm64 or Linux x86-64.
+Check the Linux archive against `manifest-linux.json` and the other three against
+`manifest.json`. See [platform setup](docs/releasing.md#use-the-artifacts).
 
 ## PopTracker engine
 
@@ -16,11 +24,11 @@ To audit local changes, [compare the snapshot with the pinned upstream Git objec
 
 ## Build from source
 
-Install a full JDK 21, C and C++17 compilers, Python 3, Meson 1.3+, and Ninja. Set `JAVA_HOME` to the full JDK containing `include/jni.h` and make `meson`, `ninja`, and `python3` available on your `PATH`.
+Install Git, Make, a full JDK 21, C and C++17 compilers, Python 3, Meson 1.3+, and Ninja. Set `JAVA_HOME` to the full JDK containing `include/jni.h` and make `meson`, `ninja`, and `python3` available on your `PATH`.
 
 ### Local libraries and CLI
 
-Install Make, then run these commands from the repository root.
+Run these commands from the repository root.
 
 ```sh
 ./gradlew :loader:assemble :cli:installDist
@@ -30,12 +38,7 @@ make build
 Gradle builds the Kotlin JVM loader and CLI. Make runs Meson to build the Lua host and PopTracker core in `build/meson`.
 
 - **Lua JNI.** To include JNI, run `make build MESON_ARGS=-Djni=true`. Point `PACKSANITY_NATIVE_DIR` at `build/meson` when running a JVM consumer.
-- **CPython bridge.** Install Git and Python 3 with pip, then run `make python-native` to build the optional bridge in `build/python-native-meson`. This prepares the pinned CPython, Archipelago, and Universal Tracker runtime. Set `PACKSANITY_PYTHON` to select the bootstrap interpreter for this build or the APWorld checker. [Runtime pins](python/runtime.lock.json)
-
-On macOS, `./scripts/release.sh --version 0.2.0` builds locally and publishes a
-[GitHub release](docs/releasing.md#publish-a-github-release) after confirmation.
-Use `--build-only` for [local bundles](docs/releasing.md#build-and-verify) or
-`--reuse` to release existing verified archives.
+- **CPython bridge.** Use Python 3 with pip, then run `make python-native` to build the optional bridge in `build/python-native-meson`. This prepares the pinned CPython, Archipelago, and Universal Tracker runtime. Set `PACKSANITY_PYTHON` to select the bootstrap interpreter for this build or the APWorld checker. [Runtime pins](python/runtime.lock.json)
 
 ### Pack checker
 
@@ -74,16 +77,20 @@ Run the same pack command against the ZIP you plan to ship. The loader checks th
 
 ### APWorld
 
-> `./test-world.sh /path/to/world.apworld --slot-data /path/to/slot-data.json`
-> `./test-world.sh /path/to/dev-folder --slot-data /path/to/slot-data.json` where you have `__init__.py` for your pack. 
+```sh
+./test-world.sh /path/to/world.apworld --slot-data /path/to/slot-data.json
+./test-world.sh /path/to/dev-folder --slot-data /path/to/slot-data.json
+```
 
-
-PackSanity stages the headless routines from Universal Tracker 0.3.10. APWorlds can import
-`UT_VERSION` and `UT_VERSION_TUPLE` from `worlds.tracker` during reconstruction.
+The [runtime lock](python/runtime.lock.json) pins CPython 3.13.15, Archipelago 0.6.8
+and Universal Tracker 0.3.10. PackSanity stages the headless tracker routines.
+During reconstruction, APWorlds can import `UT_VERSION` and `UT_VERSION_TUPLE`
+from `worlds.tracker`.
 The client UI and launcher are excluded.
 
 Pass a `.apworld` archive or the source package directory containing `__init__.py`.
 Pass the seed's slot data and add `--yaml /path/to/player.yaml` when the world needs the original player options.
+For a companion map archive, add `--external-pack /path/to/maps.zip`.
 
 - Checks the package structure and validates any declared runtime compatibility versions.
 - Imports the world and reconstructs its tracker graph from the seed inputs.
@@ -125,6 +132,9 @@ The [native replay](docs/testing.md#verify-the-c-bridge-with-real-archives) incl
 
 ### Run the suites
 
+Install Python 3.13 with pip. If `python3` points to another installation, set
+`PACKSANITY_PYTHON` to the path returned by `command -v python3.13`.
+
 ```sh
 ./gradlew spotlessApply :loader:jvmTest
 make test
@@ -133,5 +143,31 @@ python3.13 tests/test_integration.py
 ```
 
 The Python tests fetch and stage the locked runtime inputs on first use.
+
+## Publish a release
+
+Use a clean checkout on an Apple silicon Mac with the [release prerequisites](docs/releasing.md#build-and-verify)
+and GitHub CLI authenticated for the same repository as `origin`. Set `VERSION` to
+the intended version without the leading `v` (for example, `export VERSION=0.2.0`).
+
+```sh
+./scripts/release.sh --version "$VERSION" --dry-run
+./scripts/release.sh --version "$VERSION"
+```
+
+**The second command publishes to GitHub after confirmation.** It builds and
+verifies Android, iOS and macOS locally, then pushes the tag. It uses a matching
+local Linux bundle when available. Otherwise it requests only the Linux host job
+from GitHub Actions. It verifies the uploaded draft before publishing.
+
+| To | Add this flag |
+| --- | --- |
+| Build and verify locally without creating a tag or uploading | `--build-only` |
+| Recheck existing archives in `build/release/dist` and release their original commit | `--reuse` |
+| Push the tag and upload assets for review without publishing | `--draft` |
+| Build just the host bundle on Linux x86-64 | `--host-only` |
+
+See [release and retry instructions](docs/releasing.md#publish-a-github-release)
+for staging Linux output locally or resuming a draft.
 
 [Third-party notices](THIRD_PARTY_NOTICES.md)

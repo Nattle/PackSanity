@@ -7,11 +7,12 @@
 | `packsanity-<version>-maven.tar.gz` | Maven repository for the Kotlin loader (JVM, Android, iOS device and simulator) and the Android runtime AAR |
 | `packsanity-<version>-ios.tar.gz` | C headers, arm64 device and simulator static bridge libraries, CPython framework, standard library, and modules |
 | `packsanity-<version>-lua-<platform>.tar.gz` | Host Lua and JNI libraries, C headers, and pkg-config metadata |
-| `manifest.json` | Artifact SHA-256 checksums, target list, runtime pins, and source identifiers |
+| `manifest.json` | Maven, iOS and macOS archive checksums, targets, runtime pins and source identifiers |
+| `manifest-linux.json` | Linux host archive checksum, target, runtime pins and source identifiers |
 
 ## Use the artifacts
 
-Verify the archive checksums against the release manifest and use the same version for
+Verify each archive’s SHA-256 checksum against its corresponding manifest and use the same version for
 all platforms. Extract the Maven bundle and configure it as a repository for
 `dev.nattle.packsanity`. Add `dev.nattle.packsanity:loader:<version>` to the consumer's
 `commonMain` dependencies.
@@ -34,10 +35,11 @@ all platforms. Extract the Maven bundle and configure it as a repository for
 
 Local builds use the development identifier in `VERSION.txt`. The release script supplies
 `--version` to Gradle and the native pkg-config generator and checks the installed
-version before archiving. Replace the example version throughout with the release tag
-without its leading `v`.
+version before archiving. Set `VERSION` to the release tag without its leading `v`
+(for example, `export VERSION=0.2.0`).
 
-Build the mobile and macOS bundles locally on macOS with Xcode, JDK 21, Meson, Ninja,
+Build the mobile and macOS release bundles on an Apple silicon Mac with Xcode,
+Git, Make, JDK 21, Meson 1.3+, Ninja,
 Python 3.13 with pip, and Android SDK 37 with build tools 37.0.0, NDK 27.3.13750724,
 and CMake 3.22.1. Use a full JDK with `bin/javac` and `include/jni.h`. If
 `JAVA_HOME` is unset or lacks these files, the release script checks macOS for JDK 21,
@@ -49,7 +51,7 @@ For a local build without tagging or uploading, run
 
 ```sh
 export ANDROID_HOME=/path/to/android/sdk
-./scripts/release.sh --version 0.2.0 --build-only
+./scripts/release.sh --version "$VERSION" --build-only
 ```
 
 The script runs the source tests, builds the mobile and macOS archives in
@@ -66,8 +68,8 @@ authenticated for the same repository. The account needs permission to create ta
 and releases, and to dispatch Actions when a Linux bundle is missing.
 
 ```sh
-./scripts/release.sh --version 0.2.0 --dry-run
-./scripts/release.sh --version 0.2.0
+./scripts/release.sh --version "$VERSION" --dry-run
+./scripts/release.sh --version "$VERSION"
 ```
 
 The second command asks for confirmation, builds and verifies locally, then pushes
@@ -82,6 +84,8 @@ Versions with a hyphen are published as prereleases.
 - `--reuse` uses the existing `build/release/dist` and reruns consumer verification.
   The tag targets the commit recorded in the manifest, even after pulling newer
   scripts. That commit must be in the current history and match the source digest.
+  Run `./scripts/release.sh --version "$VERSION" --reuse --dry-run` to check the
+  recorded commit and local archives before retrying without `--dry-run`.
 - `--draft` pushes the tag and uploads the verified assets but leaves publication
   for review. Run again with `--reuse` to publish or retry an interrupted upload.
   The script refuses to replace published releases or move a conflicting tag.
@@ -92,9 +96,10 @@ To avoid GitHub builds entirely, run the following on an x86-64 Linux machine or
 at the same commit with a C/C++ compiler, JDK 21, Meson, Ninja and Python 3.13.
 
 ```sh
-./scripts/release.sh --version 0.2.0 --host-only
+./scripts/release.sh --version "$VERSION" --host-only
 ```
 
-Copy the resulting `build/release/dist-host-linux-x86_64` directory into
-`build/release/` on the Mac before releasing. The manual GitHub workflow also
+Copy the resulting `build/release/dist-host-linux-x86_64` directory, including its
+original `manifest.json`, into `build/release/` on the Mac. The script creates
+`manifest-linux.json` for the upload. The manual GitHub workflow also
 supports `mobile`, `linux-host` and `all` builds. Its jobs only produce artifacts.
