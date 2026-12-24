@@ -38,7 +38,7 @@ struct Spacing final {
     static const Spacing UNDEFINED;
 };
 
-static void from_json(const nlohmann::json& j, Size& s)
+[[maybe_unused]] static void from_json(const nlohmann::json& j, Size& s)
  {
     s = {-1, -1};
     if (j.contains("x"))

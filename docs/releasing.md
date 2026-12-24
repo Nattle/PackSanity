@@ -58,6 +58,11 @@ verifies their checksums and integration with a temporary consumer project. For
 device or simulator smoke tests, run `python3.13 tools/verify_release.py build/release/dist`
 with `--android-device SERIAL` or `--ios-simulator UUID`.
 
+On success the script prints the version, source commit, verification status, output
+directory and filenames. It leaves tagging and publishing to the [staging step](#stage-the-release).
+The directory exists before verification finishes, so check the exit status or
+completion message before using the archives.
+
 On an x86_64 Linux machine or VM, check out the same commit and run
 `./scripts/release.sh --version 0.1.3 --host-only`. With a C compiler, JDK 21,
 Meson, and Ninja installed, it builds and tests the Lua and JNI libraries and writes

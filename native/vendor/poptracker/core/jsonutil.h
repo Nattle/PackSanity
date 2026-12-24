@@ -32,7 +32,7 @@ struct adl_serializer<std::optional<T> > {
 };
 NLOHMANN_JSON_NAMESPACE_END
 
-static nlohmann::json parse_jsonc(std::string& s)
+[[maybe_unused]] static nlohmann::json parse_jsonc(std::string& s)
 {
     using nlohmann::json;
     json j;
@@ -97,7 +97,7 @@ static T<std::string> commasplit(std::string&& s)
 }
 
 
-static bool to_bool(const nlohmann::json& j, bool dflt)
+[[maybe_unused]] static bool to_bool(const nlohmann::json& j, bool dflt)
 {
     if (j.type() == nlohmann::json::value_t::boolean) return j.get<bool>();
     else if (j.type() == nlohmann::json::value_t::string) {
@@ -111,14 +111,14 @@ static std::string to_string(const nlohmann::json& j, const std::string& dflt)
 {
     return (j.type() == nlohmann::json::value_t::string) ? j.get<std::string>() : dflt;
 }
-static std::string to_string(const nlohmann::json& j, const std::string& key, const std::string& dflt)
+[[maybe_unused]] static std::string to_string(const nlohmann::json& j, const std::string& key, const std::string& dflt)
 {
     if (j.type() != nlohmann::json::value_t::object) return dflt;
     auto it = j.find(key);
     if (it == j.end()) return dflt;
     return to_string(it.value(),dflt);
 }
-static int to_int(const nlohmann::json& j, int dflt)
+[[maybe_unused]] static int to_int(const nlohmann::json& j, int dflt)
 {
     if (j.type() == nlohmann::json::value_t::number_integer) return j.get<int>();
     if (j.type() == nlohmann::json::value_t::number_unsigned) return (int)j.get<unsigned>();
@@ -131,7 +131,7 @@ static int to_int(const nlohmann::json& j, int dflt)
     }
     return dflt;
 }
-static Direction to_direction(const nlohmann::json& j, Direction dflt=Direction::UNDEFINED)
+[[maybe_unused]] static Direction to_direction(const nlohmann::json& j, Direction dflt=Direction::UNDEFINED)
 {
     std::string s = to_string(j,"");
     if (s == "left") return Direction::LEFT;

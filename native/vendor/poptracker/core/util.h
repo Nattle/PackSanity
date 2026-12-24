@@ -22,17 +22,17 @@ static std::string sanitize_print(const std::string& s) {
     return res;
 }
 
-static std::string sanitize_print(const char* s)
+[[maybe_unused]] static std::string sanitize_print(const char* s)
 {
     return sanitize_print(std::string(s));
 }
 
-static std::string sanitize_print(const fs::path& path)
+[[maybe_unused]] static std::string sanitize_print(const fs::path& path)
 {
     return sanitize_print(path.u8string());
 }
 
-static std::string sanitize_shell(std::string s)
+[[maybe_unused]] static std::string sanitize_shell(std::string s)
 {
     std::string res = s;
     for (auto& c : res) {
@@ -43,7 +43,7 @@ static std::string sanitize_shell(std::string s)
 }
 
 /// Replaces reserved/non-portable symbols by '_'.
-static std::string sanitize_filename(std::string s) {
+[[maybe_unused]] static std::string sanitize_filename(std::string s) {
     const auto exclude = "<>:\"/\\|?*$'`";
     auto sanitize = [&](const char c) { return strchr(exclude, c) || c == 0; };
     std::replace_if(s.begin(), s.end(), sanitize, '_');
@@ -51,7 +51,7 @@ static std::string sanitize_filename(std::string s) {
 }
 
 /// Replaces non-ASCII and reserved/non-portable symbols by '_'. Returns "_" for empty and reserved folder names.
-static std::string sanitize_dir(std::string s)
+[[maybe_unused]] static std::string sanitize_dir(std::string s)
 {
     if (s.empty())
         return "_";
@@ -106,7 +106,7 @@ unsigned upercent(T dividend, T divisor)
     return 100U * dividend / divisor;
 }
 
-static void strip(std::string& s, const char* whitespace = " \t\r\n")
+[[maybe_unused]] static void strip(std::string& s, const char* whitespace = " \t\r\n")
 {
     if (!s.empty()) {
         auto start = s.find_first_not_of(whitespace);
@@ -133,14 +133,14 @@ namespace util {
     }
 #endif
 
-    static uint32_t getStableWeakHash(const char* s)
+    [[maybe_unused]] static uint32_t getStableWeakHash(const char* s)
     {
         uint32_t hash = 0;
         while (*s) hash = (hash << 1) + (hash >> 31) + static_cast<uint8_t>(*(s++));
         return hash;
     }
 
-    static uint32_t getStableWeakHash(const std::string& s)
+    [[maybe_unused]] static uint32_t getStableWeakHash(const std::string& s)
     {
         uint32_t hash = 0;
         for (const auto c: s) hash = (hash << 1) + (hash >> 31) + static_cast<uint8_t>(c);

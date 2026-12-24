@@ -17,6 +17,8 @@ item state, code lookup, rule evaluation, accessibility and registration. The
 adapter in `../../src/poptracker.cpp` manages its lifetime, connects signals,
 and exposes registration results and operations through the existing Lua host.
 
+- On 2026-12-24, PackSanity marked optional header helpers `[[maybe_unused]]`
+  because each compilation unit uses a different subset.
 - `core/pack.h` implements only the in-memory file, module, variant and version
   interface needed here. The caller supplies the file selected by archive lookup.
 - `core/tracker.*` removes desktop link handling and application globals, keeps

@@ -10,7 +10,7 @@ enum class Direction {
     UP,
     DOWN
 };
-static std::string to_string(Direction dir)
+[[maybe_unused]] static std::string to_string(Direction dir)
 {
     switch (dir) {
         case Direction::LEFT: return "left";

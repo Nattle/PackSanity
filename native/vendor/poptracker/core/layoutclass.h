@@ -55,7 +55,7 @@ protected:
     std::optional<LayoutTypes::Size> _position;
 };
 
-static void from_json(const nlohmann::json& j, LayoutClass& p)
+[[maybe_unused]] static void from_json(const nlohmann::json& j, LayoutClass& p)
 {
     p.from_json(j);
 }

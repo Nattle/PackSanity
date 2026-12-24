@@ -72,6 +72,27 @@ class ReleaseHostTest(unittest.TestCase):
 
 
 class ReleaseArchiveTest(unittest.TestCase):
+    def test_completion_reports_local_files_and_actual_verification_status(self):
+        import contextlib
+        import io
+        import runpy
+        report = runpy.run_path(str(ROOT / "tools/build_release.py"))["report_release"]
+        with tempfile.TemporaryDirectory() as temp:
+            dist = Path(temp)
+            (dist / "manifest.json").write_text(json.dumps({
+                "version": "0.2.0", "sourceBaseCommit": "abc123",
+                "artifacts": [{"file": "host.tar.gz"}],
+            }))
+            for verified in (True, False):
+                with self.subTest(verified=verified), contextlib.redirect_stdout(io.StringIO()) as stream:
+                    report(dist, verified)
+                    summary = stream.getvalue()
+                    for value in ("0.2.0", "abc123", str(dist), "host.tar.gz", "manifest.json", "Nothing was published"):
+                        self.assertIn(value, summary)
+                    self.assertEqual("verification passed" in summary, verified)
+                    self.assertEqual("verification was skipped" in summary, not verified)
+
+
     def test_bundle_omits_finder_metadata_at_every_depth(self):
         import runpy
         archive = runpy.run_path(str(ROOT / "tools/build_release.py"))["archive"]

@@ -6,7 +6,7 @@
 #include "util.h"
 
 
-static bool parseRule(const nlohmann::json& v, std::list<std::string>& rule,
+[[maybe_unused]] static bool parseRule(const nlohmann::json& v, std::list<std::string>& rule,
                       const char* nodeType, const char* ruleType, const std::string& name)
 {
     if (v.is_string()) {

@@ -258,6 +258,20 @@ def verify_android_aar(release, version):
             bundle.getinfo("jni/arm64-v8a/" + name)
 
 
+def report_release(directory, verified):
+    manifest = json.loads((directory / "manifest.json").read_text())
+    print(f"\nPackSanity {manifest['version']} built successfully from {manifest['sourceBaseCommit'][:12]}.")
+    if verified:
+        print("Source tests, archive checksums and consumer verification passed.")
+    else:
+        print("Consumer verification was skipped.")
+    print(f"Local output in {directory}")
+    for artifact in manifest["artifacts"]:
+        print(f"  {artifact['file']}")
+    print("  manifest.json")
+    print("Nothing was published. See docs/releasing.md for GitHub release steps.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True)
@@ -320,7 +334,7 @@ def main():
     distribution.rename(final)
     if verify:
         run(sys.executable, "tools/verify_release.py", final)
-    print(final)
+    report_release(final, verify)
 
 
 if __name__ == "__main__":
