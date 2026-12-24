@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-internal fun extractItemLayoutRows(
+fun extractItemLayoutRows(
     layoutElements: List<JsonElement>,
     rootLayoutName: String = "tracker_default",
     includeTabbedContent: Boolean = false,
@@ -81,7 +81,7 @@ internal fun extractItemLayoutRows(
     return emptyList()
 }
 
-internal fun extractItemLayoutGroups(
+fun extractItemLayoutGroups(
     layoutElements: List<JsonElement>,
     logger: PopLogger,
     rootLayoutName: String = "tracker_default",
@@ -101,15 +101,14 @@ internal fun extractItemLayoutGroups(
  * Merge both forms so references from a wrapped tracker root can resolve grids from separately
  * registered layout files.
  */
-internal fun layoutDefinitions(layoutElements: List<JsonElement>): Map<String, JsonElement> =
-    buildMap {
-        layoutElements.forEach { element ->
-            (element as? JsonObject)?.forEach { (name, node) ->
-                if (name == "layouts" && node is JsonObject) {
-                    node.forEach { (layoutName, layoutNode) -> put(layoutName, layoutNode) }
-                } else {
-                    put(name, node)
-                }
+fun layoutDefinitions(layoutElements: List<JsonElement>): Map<String, JsonElement> = buildMap {
+    layoutElements.forEach { element ->
+        (element as? JsonObject)?.forEach { (name, node) ->
+            if (name == "layouts" && node is JsonObject) {
+                node.forEach { (layoutName, layoutNode) -> put(layoutName, layoutNode) }
+            } else {
+                put(name, node)
             }
         }
     }
+}

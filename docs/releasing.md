@@ -17,17 +17,35 @@ all platforms. Extract the Maven bundle and configure it as a repository for
 `dev.nattle.packsanity`. Add `dev.nattle.packsanity:loader:<version>` to the consumer's
 `commonMain` dependencies.
 
-- **JVM.** Set `PACKSANITY_NATIVE_DIR` to the matching host bundle's `lib` folder.
-- **Android.** Add `dev.nattle.packsanity:runtime-android:<version>` to `androidMain`.
-  Use `dev.nattle.packsanity.lua.LuaNativeRuntime` and
-  `dev.nattle.packsanity.ut.PythonNativeRuntime`. Resolve Python paths with
-  `PythonRuntimeAssets(context).install()`. The AAR includes the runtime for
-  `arm64-v8a` with 16 KiB ELF alignment.
-- **iOS.** Use `include/packsanity/lua_host.h` and `include/packsanity/python_host.h` for
-  C interop. Link both static libraries, libc++ (`-lc++`) and `Python.framework` from the matching
+### Kotlin runtimes from 0.2.1
+
+Import the platform implementations from `dev.nattle.packsanity.runtime`.
+Pass them to shared code as `LuaPackRuntime` or `UniversalTrackerJsonRuntime`.
+Serialize calls for each session, run asset installation and tracker calls off the
+UI thread, and close the runtime when replacing a session.
+
+| Platform | Lua | Universal Tracker |
+| --- | --- | --- |
+| JVM | `NativeLuaPackRuntime()` | Use the standalone Python host or a custom JSON transport |
+| Android | `NativeLuaPackRuntime()` | `AndroidUniversalTrackerJsonRuntime.fromAssets(context)` |
+| iOS | `IosLuaPackRuntime()` | `IosUniversalTrackerJsonRuntime.fromMainBundle()` |
+
+- On JVM set `PACKSANITY_NATIVE_DIR` to the matching host bundle's `lib` folder.
+- On Android add `dev.nattle.packsanity:runtime-android:<version>` to
+  `androidMain`. This AAR supplies JNI, the Python asset installer and the
+  runtime payload for `arm64-v8a` with 16 KiB ELF alignment.
+- On iOS the published loader supplies the Kotlin C interop bindings.
+  Link both static libraries, libc++ (`-lc++`) and `Python.framework` from the matching
   `iphoneos` or `iphonesimulator` slice. Embed and sign the framework. Copy the slice's
-  `lib` and `modules` into an app resource directory. Give the C bridge that directory as
-  Python home and its `modules` subdirectory as the module path.
+  `lib` and `modules` directories into `UTRuntime` in the main app bundle.
+  For a different resource layout use `IosUniversalTrackerJsonRuntime(pythonHome, modulePath)`.
+  C and C++ clients can use the headers under `include/packsanity` directly.
+
+Use `LuaPackRuntimeLoader` for normal pack startup. For custom hosts or tests,
+`popTrackerHostBootstrap()` supplies the host script and `LuaPackSession(runtime)`
+wraps an initialized runtime. The [consumer checks](../tests/consumer/loader-smoke/src/commonMain/kotlin/Smoke.kt)
+show how to inspect layout definitions, grids, item groups, markers and hints through
+public APIs. These checks compile independently of the loader.
 
 [Consumer examples for Gradle, JVM, iOS, and Android](../tests/consumer/)
 

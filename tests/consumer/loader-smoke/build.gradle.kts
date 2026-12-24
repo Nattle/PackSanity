@@ -3,12 +3,8 @@ plugins {
 }
 kotlin {
     jvm()
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-        target.compilations.getByName("main").cinterops.create("packsanity") {
-            definitionFile.set(project.file("src/nativeInterop/cinterop/packsanity.def"))
-            includeDirs.allHeaders(project.file(providers.gradleProperty("packsanityIosHeaders").get()))
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
     sourceSets.commonMain.dependencies {
         implementation("dev.nattle.packsanity:loader:${providers.gradleProperty("packsanityVersion").get()}")
     }

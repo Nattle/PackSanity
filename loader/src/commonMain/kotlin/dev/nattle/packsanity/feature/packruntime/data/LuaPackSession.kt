@@ -6,9 +6,11 @@ import dev.nattle.packsanity.feature.packruntime.domain.LuaPackRuntime
 import kotlin.time.TimeSource
 import kotlinx.serialization.json.JsonElement
 
-/** A live pack session. Serialize access and close the session when it is replaced. */
-class LuaPackSession
-internal constructor(
+/**
+ * Wrap an already initialized runtime or a test double. Use [LuaPackRuntimeLoader] to load a pack
+ * from an archive. Serialize access and close the session when it is replaced.
+ */
+class LuaPackSession(
     private val runtime: LuaPackRuntime,
     private val frameTimeSource: TimeSource = TimeSource.Monotonic,
     private val logger: PopLogger = NoOpPopLogger,
@@ -625,7 +627,7 @@ internal constructor(
     }
 }
 
-internal fun decodeHintArgument(encoded: String): String? {
+fun decodeHintArgument(encoded: String): String? {
     if (encoded.length % 2 != 0) return null
     val bytes = ByteArray(encoded.length / 2)
     for (index in bytes.indices) {

@@ -5,7 +5,7 @@ import dev.nattle.packsanity.feature.packruntime.domain.model.TrackerItem
 import dev.nattle.packsanity.feature.packruntime.domain.model.TrackerItemKind
 
 /** Only proven invisible sprites qualify; missing/unsupported images remain normal controls. */
-internal suspend fun PackageArchive.informationalItemCodes(
+suspend fun PackageArchive.informationalItemCodes(
     items: List<TrackerItem>,
     layoutCodes: Set<String>,
     variantUid: String?,

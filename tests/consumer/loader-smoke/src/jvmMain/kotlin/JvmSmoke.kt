@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 
 fun main(args: Array<String>) = runBlocking {
     val pack = File(args.single())
+    checkLoaderApi(NativeLuaPackRuntime(), JvmDirectoryPackageArchive(pack))
     pack.resolve("scripts/init.lua").appendText(
         """
         Archipelago:AddClearHandler('consumer-clear', function()

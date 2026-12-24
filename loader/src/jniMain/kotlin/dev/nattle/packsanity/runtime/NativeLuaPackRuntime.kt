@@ -3,11 +3,11 @@ package dev.nattle.packsanity.runtime
 import dev.nattle.packsanity.feature.packruntime.domain.LuaPackRuntime
 import dev.nattle.packsanity.lua.LuaNativeRuntime
 
-/** JVM adapter to the same bounded C/Lua implementation used by mobile consumers. */
+/** Shared Android and JVM adapter for the bounded JNI host. */
 class NativeLuaPackRuntime(
     memoryLimitBytes: Long = 512L * 1024 * 1024,
     instructionLimit: Long = 160_000_000,
-) : LuaPackRuntime {
+) : LuaPackRuntime, AutoCloseable {
     private val native = LuaNativeRuntime(memoryLimitBytes, instructionLimit)
 
     override fun beginRefresh(instructionLimit: Long) = native.beginRefresh(instructionLimit)

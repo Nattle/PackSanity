@@ -4,8 +4,8 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
 import dev.nattle.packsanity.feature.packruntime.data.PackSanityPackParser;
-import dev.nattle.packsanity.lua.LuaNativeRuntime;
-import dev.nattle.packsanity.ut.PythonNativeRuntime;
+import dev.nattle.packsanity.runtime.NativeLuaPackRuntime;
+import dev.nattle.packsanity.runtime.AndroidUniversalTrackerJsonRuntime;
 import dev.nattle.packsanity.ut.PythonRuntimeAssets;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -27,7 +27,7 @@ public final class SmokeActivity extends Activity {
 
     private void checkArtifact() throws Exception {
         new PackSanityPackParser();
-        try (LuaNativeRuntime lua = new LuaNativeRuntime(8 * 1024 * 1024, 100_000)) {
+        try (NativeLuaPackRuntime lua = new NativeLuaPackRuntime(8 * 1024 * 1024, 100_000)) {
             lua.execute("function answer(_) return 42 end", "@consumer");
             if (lua.callInteger("answer", "") != 42) throw new AssertionError("Lua result");
         }
@@ -45,7 +45,8 @@ public final class SmokeActivity extends Activity {
             throw new AssertionError("Asset cache reuse");
         }
         for (int lifecycle = 0; lifecycle < 2; lifecycle++) {
-            try (PythonNativeRuntime python = new PythonNativeRuntime(paths.pythonHome, paths.modulePath)) {
+            try (AndroidUniversalTrackerJsonRuntime python =
+                    AndroidUniversalTrackerJsonRuntime.Companion.fromAssets(this)) {
                 python.loadWorld(new JSONObject().put("apworld_path", world.getAbsolutePath())
                     .put("package_root", "tiny_world").toString());
                 python.initializeTracker("{\"game\":\"PackSanity World\",\"slot\":1,\"slot_name\":\"Smoke\",\"slot_data\":{}}");

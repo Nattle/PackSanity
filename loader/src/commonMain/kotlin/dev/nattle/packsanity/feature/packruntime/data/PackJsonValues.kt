@@ -58,7 +58,7 @@ internal fun String.normalizedPackMappingPath(): String =
 internal fun String.packNavigationMatchKey(): String =
     lowercase().replace("'", "").replace(Regex("[^a-z0-9]+"), "")
 
-internal fun String?.toPackMarkerOrientation(): MapMarkerOrientation? =
+fun String?.toPackMarkerOrientation(): MapMarkerOrientation? =
     when (this) {
         "north" -> MapMarkerOrientation.North
         "south" -> MapMarkerOrientation.South
@@ -68,5 +68,5 @@ internal fun String?.toPackMarkerOrientation(): MapMarkerOrientation? =
     }
 
 /** Upstream to_int accepts integer JSON and integer strings with leading whitespace, not floats. */
-internal fun JsonPrimitive?.packMarkerIntValueOrNull(): Int? =
+fun JsonPrimitive?.packMarkerIntValueOrNull(): Int? =
     if (this?.isString == true) content.trimStart().toIntOrNull() else this?.intOrNull

@@ -33,4 +33,4 @@ internal fun JsonElement?.toLuaValue(): String =
         is JsonPrimitive -> if (isString) content.toLuaStringLiteral() else content
     }
 
-internal suspend fun popTrackerHostBootstrap(): String = bundledPopTrackerHostSource()
+suspend fun popTrackerHostBootstrap(): String = bundledPopTrackerHostSource()

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Resolves item-only pages without flattening the pack's horizontal/vertical composition. */
-internal class PopTrackerItemGridParser(private val definitions: Map<String, JsonElement>) {
+class PopTrackerItemGridParser(private val definitions: Map<String, JsonElement>) {
     fun parse(
         node: JsonElement?,
         resolving: Set<String> = emptySet(),

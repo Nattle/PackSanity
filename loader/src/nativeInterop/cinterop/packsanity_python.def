@@ -1,0 +1,2 @@
+headers = packsanity/python_host.h
+package = dev.nattle.packsanity.ut

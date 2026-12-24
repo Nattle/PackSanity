@@ -55,7 +55,6 @@ def main():
             f"-PpacksanityVersion={manifest['version']}",
             f"-PpacksanityNativeDir={consumer / 'host/lib'}",
             f"-PpacksanityFixtureDir={pack}",
-            f"-PpacksanityIosHeaders={consumer / 'ios/include'}",
             ":loader-smoke:runSmoke", ":loader-smoke:compileKotlinIosArm64",
             ":loader-smoke:compileKotlinIosSimulatorArm64", ":android-smoke:assembleDebug")
         ios = consumer / "ios"

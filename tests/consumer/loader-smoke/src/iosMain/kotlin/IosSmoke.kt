@@ -1,13 +1,14 @@
-import dev.nattle.packsanity.consumer.native.packsanity_lua_close
-import dev.nattle.packsanity.consumer.native.packsanity_lua_create
-import dev.nattle.packsanity.consumer.native.packsanity_python_close
-import dev.nattle.packsanity.consumer.native.packsanity_python_create
-import kotlinx.cinterop.ExperimentalForeignApi
+import dev.nattle.packsanity.runtime.IosLuaPackRuntime
+import dev.nattle.packsanity.runtime.IosUniversalTrackerJsonRuntime
 
-@OptIn(ExperimentalForeignApi::class)
+// Compile both targets against the published Kotlin API without consumer C interop.
 fun openAndClose(pythonHome: String, modules: String) {
-    val lua = requireNotNull(packsanity_lua_create(8 * 1024 * 1024, 100_000))
-    packsanity_lua_close(lua)
-    val python = requireNotNull(packsanity_python_create(pythonHome, modules, null))
-    packsanity_python_close(python)
+    val lua = IosLuaPackRuntime()
+    try {
+        lua.execute("function answer(_) return 42 end", "@consumer")
+        check(lua.callInteger("answer", "") == 42)
+    } finally {
+        lua.close()
+    }
+    IosUniversalTrackerJsonRuntime(pythonHome, modules).close()
 }

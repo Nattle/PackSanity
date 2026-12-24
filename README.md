@@ -12,6 +12,10 @@ and the matching Lua host archive for JVM development on macOS arm64 or Linux x8
 Check the Linux archive against `manifest-linux.json` and the other three against
 `manifest.json`. See [platform setup](docs/releasing.md#use-the-artifacts).
 
+Starting with 0.2.1 the Kotlin loader includes Android and iOS implementations of
+`LuaPackRuntime` and `UniversalTrackerJsonRuntime`. The [mobile setup guide](docs/releasing.md#kotlin-runtimes-from-021)
+covers native linking, asset installation and session ownership.
+
 ## PopTracker engine
 
 The native library builds the [pinned PopTracker 0.36.0 core](native/vendor/poptracker/README.md) from source. PopTracker handles JSON registration, Lua objects, item changes, provider counts and accessibility. PackSanity selects archive layers, reports compatibility issues, and projects state into the existing client models. The CLI and embedded runtimes use the same engine.

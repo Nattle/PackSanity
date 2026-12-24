@@ -65,15 +65,32 @@ kotlin {
             namespace = "dev.nattle.packsanity.loader"
             compileSdk = 37
             minSdk = 27
+            localDependencySelection { selectBuildTypeFrom.add("release") }
         }
     }
-    // Mobile consumers implement the small native/runtime boundary. Native metadata is opt-in
-    // so pack developers do not need Xcode or an Android SDK to run the JVM integration tools.
+    // Keep mobile toolchains optional for JVM-only builds.
     if (providers.gradleProperty("enableIos").orNull == "true") {
-        iosArm64()
-        iosSimulatorArm64()
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+            target.compilations.getByName("main") {
+                for (bridge in listOf("packsanity_lua", "packsanity_python")) {
+                    cinterops.create(bridge) {
+                        includeDirs.allHeaders(
+                            rootProject.layout.projectDirectory.dir("native/include")
+                        )
+                    }
+                }
+            }
+        }
     }
     sourceSets {
+        jvmMain { kotlin.srcDir("src/jniMain/kotlin") }
+        if (enableAndroid) {
+            getByName("androidMain") {
+                kotlin.srcDir("src/jniMain/kotlin")
+                // The application explicitly selects the matching native AAR.
+                dependencies { compileOnly(project(":runtime-android")) }
+            }
+        }
         commonMain {
             kotlin.srcDir(generateHost)
             dependencies {
