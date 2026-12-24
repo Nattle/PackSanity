@@ -21,7 +21,7 @@ class UniversalTrackerPackageInspectorTest {
                     mapOf(
                         "tracker/archipelago.json" to
                             """{"version":7,"compatible_version":7,"game":"Universal Tracker","minimum_ap_version":"0.6.2"}""",
-                        "tracker/__init__.py" to "UT_VERSION = \"v0.3.3\"",
+                        "tracker/__init__.py" to "UT_VERSION = \"v0.3.10\"",
                         "tracker/TrackerCore.py" to "",
                     ),
                 ),

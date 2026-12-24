@@ -7,8 +7,8 @@ object UniversalTrackerPackage {
     const val FILE_NAME = "tracker.apworld"
     const val ROOT_PATH = "tracker"
     const val GAME_NAME = "Universal Tracker"
-    const val VERSION = "0.3.3"
+    const val VERSION = "0.3.10"
     const val DOWNLOAD_URL =
-        "https://github.com/FarisTheAncient/Archipelago/releases/download/Tracker_v0.3.3/tracker.apworld"
-    const val SHA256 = "a909f96404b0009865d39b87cec8bb749446783577d77bd4fa14431cef0c2140"
+        "https://github.com/FarisTheAncient/Archipelago/releases/download/Tracker_v0.3.10/tracker.apworld"
+    const val SHA256 = "6708aebe6f2dc5ef1660ade1b19876cb33301dcbadadd024d6a96e204122f95a"
 }

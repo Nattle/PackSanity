@@ -115,9 +115,9 @@ AutoWorld.AutoWorldRegister.world_types["Example"] = ExampleWorld
             with zipfile.ZipFile(path, "w") as archive:
                 archive.writestr("tracker/archipelago.json", json.dumps({"game": "Universal Tracker", "version": 7}))
                 archive.writestr("tracker/TrackerCore.py", "raise AssertionError('desktop code')")
-                archive.writestr("tracker/__init__.py", "UT_VERSION = 'v0.3.3'\nraise AssertionError('desktop code')")
+                archive.writestr("tracker/__init__.py", "UT_VERSION = 'v0.3.10'\nraise AssertionError('desktop code')")
             self.assertEqual(
-                {"game": "Universal Tracker", "container_version": 7, "version": "0.3.3"},
+                {"game": "Universal Tracker", "container_version": 7, "version": "0.3.10"},
                 MobileUniversalTracker.verify_tracker_package(str(path)),
             )
 

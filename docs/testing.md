@@ -58,7 +58,7 @@ comes from the companion JSON in external mode and from the APWorld JSON in hybr
 - Universal Tracker's default entrance mode lets the APWorld choose whether to defer
   connections. The world replays cover both an opted-in world that reconnects through
   storage and a world that keeps its graph connected despite reporting seed pairings.
-  [Universal Tracker 0.3.3 integration guides](https://github.com/FarisTheAncient/Archipelago/releases/tag/Tracker_v0.3.3)
+  [Universal Tracker 0.3.10 integration guides](https://github.com/FarisTheAncient/Archipelago/releases/tag/Tracker_v0.3.10)
 
 ## Relay Tower fixture
 

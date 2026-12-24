@@ -54,7 +54,9 @@ def map_helpers(client):
     for kind, loop_var, item_arg in (("entrance", "entrance_name", "temp_entrance"), ("event", "loc", "loc")):
         loop = next(node for node in ast.walk(update)
                     if isinstance(node, ast.For) and isinstance(node.target, ast.Name) and node.target.id == loop_var)
-        branch = next(statement for statement in loop.body
+        # The desktop client highlights its selected route before classifying reachability.
+        # Headless snapshots have no selected route. Start at the upstream can_reach branch.
+        branch = next(statement for statement in ast.walk(loop)
                       if isinstance(statement, ast.If) and isinstance(statement.test, ast.Call)
                       and isinstance(statement.test.func, ast.Attribute) and statement.test.func.attr == "can_reach")
         classifiers.append(function(
@@ -73,6 +75,10 @@ def tracker_core_source(archive_path: Path, pin: dict) -> str:
             package = ast.parse(archive.read("tracker/__init__.py"))
             module = ast.parse(archive.read("tracker/TrackerCore.py"))
             client = ast.parse(archive.read("tracker/TrackerClient.py"))
+        version = assigned(package.body, "UT_VERSION")
+        if ast.literal_eval(version.value) != "v" + pin["version"]:
+            raise ValueError("Universal Tracker version differs from the lock")
+        version_tuple = assigned(package.body, "UT_VERSION_TUPLE")
         mode = next(node for node in package.body if isinstance(node, ast.ClassDef) and node.name == "DeferredEntranceMode")
         core = next(node for node in module.body if isinstance(node, ast.ClassDef) and node.name == "TrackerCore")
         methods = {node.name: node for node in core.body if isinstance(node, ast.FunctionDef)}
@@ -128,11 +134,12 @@ def tracker_core_source(archive_path: Path, pin: dict) -> str:
 # See notices/UniversalTracker-MIT.txt.
 from collections import Counter
 from enum import Enum
+from Utils import tuplize_version
 from BaseClasses import CollectionState, ItemClassification, MultiWorld
 from packsanity_ut_models import TrackerAdapterError
 from worlds import AutoWorld
 from worlds.generic.Rules import exclusion_rules
 
 """
-    functions = "\n\n\n".join(ast.unparse(node) for node in (mode, generation, discard_items, replay, *map_routines))
+    functions = "\n\n\n".join(ast.unparse(node) for node in (version, version_tuple, mode, generation, discard_items, replay, *map_routines))
     return header + functions + "\n"

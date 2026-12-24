@@ -285,7 +285,7 @@ class EmbeddedUniversalTrackerRuntimeTest {
         var initializeError: Throwable? = null
         var updateError: Throwable? = null
 
-        override fun loadTrackerPackage(requestJson: String): String = """{"version":"0.3.3"}"""
+        override fun loadTrackerPackage(requestJson: String): String = """{"version":"0.3.10"}"""
 
         override fun loadWorld(requestJson: String): String {
             worldLoadError?.let { error("Could not load APWorld: $it") }

@@ -4,7 +4,7 @@ PackSanity targets a headless subset of the upstream contracts. See the
 [PopTracker pack interface](https://github.com/black-sliver/PopTracker/blob/575ee4b29be8e555b7bfa4895e4206f246b399be/doc/PACKS.md),
 [PopTracker autotracking interface](https://github.com/black-sliver/PopTracker/blob/575ee4b29be8e555b7bfa4895e4206f246b399be/doc/AUTOTRACKING.md),
 the integration guides included in the pinned
-[Universal Tracker release](https://github.com/FarisTheAncient/Archipelago/releases/tag/Tracker_v0.3.3),
+[Universal Tracker release](https://github.com/FarisTheAncient/Archipelago/releases/tag/Tracker_v0.3.10),
 and the Archipelago [APWorld specification](https://github.com/ArchipelagoMW/Archipelago/blob/main/docs/apworld%20specification.md)
 and [0.6.8 network protocol](https://github.com/ArchipelagoMW/Archipelago/blob/54803be064fc7e80c4628777ed0b46a9390f255f/docs/network%20protocol.md).
 

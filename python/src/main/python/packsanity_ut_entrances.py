@@ -79,7 +79,7 @@ def _entrance_payload(
 
 
 def _resolved_entrance_keys(world: AutoWorld.World, session: TrackerSession) -> list[str]:
-    # Universal Tracker 0.3.3 TrackerClient resolves the world's keys before dispatching updates.
+    # Universal Tracker 0.3.10 TrackerClient resolves the world's keys before dispatching updates.
     keys = getattr(world, "found_entrances_datastorage_key", None) or ()
     if isinstance(keys, str):
         keys = (keys,)

@@ -75,6 +75,10 @@ Run the same pack command against the ZIP you plan to ship. The loader checks th
 > `./test-world.sh /path/to/dev-folder --slot-data /path/to/slot-data.json` where you have `__init__.py` for your pack. 
 
 
+PackSanity stages the headless routines from Universal Tracker 0.3.10. APWorlds can import
+`UT_VERSION` and `UT_VERSION_TUPLE` from `worlds.tracker` during reconstruction.
+The client UI and launcher are excluded.
+
 Pass a `.apworld` archive or the source package directory containing `__init__.py`.
 Pass the seed's slot data and add `--yaml /path/to/player.yaml` when the world needs the original player options.
 

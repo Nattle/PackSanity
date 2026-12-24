@@ -120,14 +120,14 @@ The Android AAR also includes libraries built using CPython's pinned Android dep
 inputs for OpenSSL 3.0.21, SQLite 3.50.4, libffi 3.4.4, bzip2 1.0.8 and XZ Utils 5.4.6.
 Their notices are in the AAR under `assets/packsanity/notices/`.
 
-## Universal Tracker 0.3.3 (MIT)
+## Universal Tracker 0.3.10 (MIT)
 
 The build verifies the pinned Universal Tracker release archive and stages
 the headless generation, starting inventory filtering, item validation, item
 replay, and event sweep routines from `TrackerCore.py`. It also stages the
 map entrance and event matching and reachability rules from `TrackerClient.py`. PackSanity
 adapts the client's entrance storage-key handling.
-[Universal Tracker 0.3.3 release](https://github.com/FarisTheAncient/Archipelago/releases/tag/Tracker_v0.3.3)
+[Universal Tracker 0.3.10 release](https://github.com/FarisTheAncient/Archipelago/releases/tag/Tracker_v0.3.10)
 
 The [upstream license](python/licenses/UniversalTracker-MIT.txt) is included in
 the staged runtime as `notices/UniversalTracker-MIT.txt`.
