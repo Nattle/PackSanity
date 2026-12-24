@@ -39,7 +39,11 @@ without its leading `v`.
 
 Build the mobile and macOS bundles locally on macOS with Xcode, JDK 21, Meson, Ninja,
 Python 3.13 with pip, and Android SDK 37 with build tools 37.0.0, NDK 27.3.13750724,
-and CMake 3.22.1. Set `JAVA_HOME` to the JDK installation.
+and CMake 3.22.1. Use a full JDK with `bin/javac` and `include/jni.h`. If
+`JAVA_HOME` is unset or lacks these files, the release script checks macOS for JDK 21,
+then Homebrew’s `openjdk@21`, then Gradle’s Java toolchain. It prints the selected
+JDK before running tests. To select Homebrew’s JDK explicitly, run
+`export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"`.
 
 ```sh
 export ANDROID_HOME=/path/to/android/sdk

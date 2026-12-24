@@ -20,6 +20,36 @@ RELAY_TOWER_WORLD = ROOT / 'tests/fixtures/relay_tower'
 SCENARIOS = ROOT / 'tests/scenarios'
 
 
+class ReleaseJdkTest(unittest.TestCase):
+    def test_macos_replaces_runtime_missing_jni_headers_and_keeps_valid_home(self):
+        import runpy
+        from unittest import mock
+        configure = runpy.run_path(str(ROOT / "tools/build_release.py"))["configure_release_jdk"]
+        with (tempfile.TemporaryDirectory() as temp, mock.patch.dict(os.environ),
+              mock.patch.object(sys, "platform", "darwin"), mock.patch.object(subprocess, "run") as run,
+              mock.patch.object(shutil, "which", return_value="/opt/homebrew/bin/brew")):
+            runtime = Path(temp) / "Android Studio.app/Contents/jbr/Contents/Home"
+            prefix = Path(temp) / "Homebrew JDK"
+            jdk = prefix / "libexec/openjdk.jdk/Contents/Home"
+            for home in (runtime, jdk):
+                (home / "bin").mkdir(parents=True)
+                (home / "bin/java").touch()
+                (home / "bin/javac").touch()
+            (jdk / "include").mkdir()
+            (jdk / "include/jni.h").touch()
+            os.environ["JAVA_HOME"] = str(runtime)
+            run.side_effect = [subprocess.CompletedProcess([], 0, stdout=str(path) + "\n")
+                               for path in (runtime, prefix)]
+            configure()
+            self.assertEqual(os.environ["JAVA_HOME"], str(jdk))
+            self.assertEqual(os.environ["PATH"].split(os.pathsep)[0], str(jdk / "bin"))
+            self.assertEqual([call.args[0] for call in run.call_args_list],
+                             [["/usr/libexec/java_home", "-F", "-v", "21"], ["brew", "--prefix", "openjdk@21"]])
+            run.reset_mock()
+            configure()
+            run.assert_not_called()
+
+
 class ReleaseArchiveTest(unittest.TestCase):
     def test_bundle_omits_finder_metadata_at_every_depth(self):
         import runpy

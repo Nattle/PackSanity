@@ -16,7 +16,7 @@ To audit local changes, [compare the snapshot with the pinned upstream Git objec
 
 ## Build from source
 
-Install a full JDK 21, C and C++17 compilers, Python 3, Meson 1.3+, and Ninja. Set `JAVA_HOME` to the JDK installation and make `meson`, `ninja`, and `python3` available on your `PATH`.
+Install a full JDK 21, C and C++17 compilers, Python 3, Meson 1.3+, and Ninja. Set `JAVA_HOME` to the full JDK containing `include/jni.h` and make `meson`, `ninja`, and `python3` available on your `PATH`.
 
 ### Local libraries and CLI
 

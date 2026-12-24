@@ -39,6 +39,36 @@ def output(*command):
     return subprocess.check_output(command, cwd=ROOT, text=True).strip()
 
 
+def configure_release_jdk():
+    """Use a full JDK for the worker tests, javac, and Meson's JNI dependency."""
+    def usable(home):
+        return home and all((Path(home) / name).is_file()
+                            for name in ("bin/java", "bin/javac", "include/jni.h"))
+
+    home = os.environ.get("JAVA_HOME")
+    if not usable(home) and sys.platform == "darwin":
+        # Android Studio's bundled runtime can launch Gradle but lack JNI headers.
+        result = subprocess.run(["/usr/libexec/java_home", "-F", "-v", "21"],
+                                capture_output=True, text=True)
+        if result.returncode == 0:
+            home = result.stdout.strip()
+        if not usable(home) and shutil.which("brew"):
+            # Homebrew JDKs need not be registered with macOS.
+            result = subprocess.run(["brew", "--prefix", "openjdk@21"],
+                                    capture_output=True, text=True)
+            if result.returncode == 0:
+                home = str(Path(result.stdout.strip()) / "libexec/openjdk.jdk/Contents/Home")
+    if not usable(home):
+        run("./gradlew", ":cli:writeJavaHome")
+        home = (BUILD / "java-home.txt").read_text().strip()
+    if not usable(home):
+        raise RuntimeError(f"Missing JDK tools or JNI headers in {home}. "
+                           "Set JAVA_HOME to a full JDK 21 with bin/javac and include/jni.h.")
+    os.environ["JAVA_HOME"] = home
+    os.environ["PATH"] = str(Path(home) / "bin") + os.pathsep + os.environ["PATH"]
+    print(f"Release JDK: {home}", flush=True)
+
+
 def reset(path):
     if path.exists():
         shutil.rmtree(path)
@@ -159,10 +189,8 @@ def ios(python, payload, destination):
 
 def host(destination, version):
     build = BUILD / "release-inputs/host-meson"
-    java_home = os.environ.get("JAVA_HOME") or (BUILD / "java-home.txt").read_text().strip()
-    environment = dict(os.environ, JAVA_HOME=java_home)
     run("meson", "setup", "--reconfigure", build, ROOT, "--prefix=/",
-        "--libdir=lib", f"-Drelease_version={version}", "-Dpkgconfig.relocatable=true", "-Djni=true", "-Dpython_bridge=false", env=environment)
+        "--libdir=lib", f"-Drelease_version={version}", "-Dpkgconfig.relocatable=true", "-Djni=true", "-Dpython_bridge=false")
     run("meson", "compile", "-C", build)
     run("meson", "test", "-C", build, "--print-errorlogs")
     run("meson", "install", "-C", build, "--destdir", destination)
@@ -236,6 +264,7 @@ def main():
     if not args.host_only and (sys.platform != "darwin" or not args.android_sdk):
         parser.error("A full release requires macOS with Xcode and an Android SDK (use --android-sdk)")
 
+    configure_release_jdk()
     verify = args.verify and not args.host_only
     if verify:
         os.environ["ANDROID_HOME"] = str(args.android_sdk.resolve())
@@ -267,15 +296,13 @@ def main():
         files.append((ios_archive, ["iosArm64", "iosSimulatorArm64"]))
         reset(release / "maven")
         run("./gradlew", "-PenableAndroid=true", "-PenableIos=true", f"-PreleaseVersion={args.version}",
-            ":cli:writeJavaHome", ":loader:publishAllPublicationsToReleaseStagingRepository",
+            ":loader:publishAllPublicationsToReleaseStagingRepository",
             ":runtime-android:publishAllPublicationsToReleaseStagingRepository",
             env=dict(os.environ, ANDROID_HOME=str(args.android_sdk.resolve())))
         verify_android_aar(release, args.version)
         maven_archive = distribution / f"packsanity-{args.version}-maven.tar.gz"
         archive(release / "maven", maven_archive)
         files.append((maven_archive, ["kotlinMultiplatform", "jvm", "android-arm64-v8a", "iosArm64", "iosSimulatorArm64"]))
-    elif not os.environ.get("JAVA_HOME"):
-        run("./gradlew", ":cli:writeJavaHome")
     host(host_tree, args.version)
     host_archive = distribution / f"packsanity-{args.version}-lua-{host_target}.tar.gz"
     archive(host_tree, host_archive)
