@@ -47,8 +47,9 @@ python3 tools/verify_poptracker.py /path/to/PopTracker --diff
 ```
 
 Use `--luaglue /path/to/luaglue` for a separate clone. The comparison reads Git
-objects at the pin, regardless of the checked-out branch. It expects 38 identical
-files and the 13 adaptations described above. A changed file count or adaptation
+objects at the pin, regardless of the checked-out branch. It expects 33 identical
+files, 13 functional adaptations and five headers with only `[[maybe_unused]]`
+annotations. The verifier compares the latter byte for byte after removing the annotations. A changed file count or adaptation
 list fails the check. Review the diff even when the list is unchanged, since
 additional edits inside an adapted file still require review.
 

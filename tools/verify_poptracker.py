@@ -16,6 +16,8 @@ ADAPTED = {
     "core/luaitem.h", "core/pack.h", "core/tracker.cpp", "core/tracker.h",
     "luaglue/luainterface.h", "luasandbox/require.h", "luasandbox/packfile.h",
 }
+# These headers must differ only by the optional C++17 helper annotations.
+ANNOTATED = {"core/direction.h", "core/layoutclass.h", "core/layouttypes.h", "core/rule.h", "core/util.h"}
 SOURCES = {
     "JSON-LICENSE": "lib/json/LICENSE.MIT",
     "LICENSE": "LICENSE",
@@ -53,6 +55,8 @@ def main():
         if local == original:
             identical += 1
             continue
+        if name in ANNOTATED and local.replace(b"[[maybe_unused]] ", b"") != original:
+            sys.exit(f"Unexpected changes beyond helper annotations: {name}")
         changed.add(name)
         print("adapted", name)
         if args.diff:
@@ -63,8 +67,9 @@ def main():
     print(f"{identical} identical, {len(changed)} adapted")
     if identical + len(changed) != 51:
         sys.exit("Review snapshot inventory: expected 51 upstream files including licenses")
-    if changed != ADAPTED:
-        sys.exit(f"Review changed adaptation list: {sorted(changed ^ ADAPTED)}")
+    expected = ADAPTED | ANNOTATED
+    if changed != expected:
+        sys.exit(f"Review changed adaptation list: {sorted(changed ^ expected)}")
 
 
 if __name__ == "__main__":

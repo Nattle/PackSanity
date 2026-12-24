@@ -211,6 +211,25 @@ class PrecollectedInventoryContractTest(unittest.TestCase):
 
 
 class EntranceContractTest(unittest.TestCase):
+    def test_reconstruction_projects_server_pairings_and_slot_specific_keys(self):
+        from worlds import AutoWorld
+
+        class World:
+            ut_can_gen_without_yaml = True
+            found_entrances_datastorage_key = ("Slot:{team}:{player}:A",)
+            entrance_pairings = {"A": "Generated"}
+
+        tracker = MobileUniversalTracker()
+        world = World()
+        graph = types.SimpleNamespace(worlds={1: world}, precollected_items={1: []}, get_regions=lambda _: [])
+        data = {"entrance_pairings": {"A": "Server"}}
+        with (mock.patch.dict(AutoWorld.AutoWorldRegister.world_types, {"Example": World}),
+              mock.patch.object(tracker, "_build_multiworld", return_value=graph) as build):
+            session = tracker._reconstruct_session("Example", 4, "Player", data, 2, None)
+        build.assert_called_once_with("Example", "Player", {}, data)
+        self.assertEqual({"A": "Slot:2:4:A"}, _entrance_storage_key_by_source(world, session, data["entrance_pairings"]))
+        self.assertEqual("Server", tracker._entrance_payload(world, session, None)[0]["destination_region"])
+
     def test_changed_server_pairing_does_not_reuse_an_observed_exit_to_the_old_destination(self) -> None:
         old_exit = types.SimpleNamespace(connected_region=None)
         world = types.SimpleNamespace(
