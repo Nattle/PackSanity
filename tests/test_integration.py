@@ -50,6 +50,27 @@ class ReleaseJdkTest(unittest.TestCase):
             run.assert_not_called()
 
 
+class ReleaseHostTest(unittest.TestCase):
+    def test_release_setup_refreshes_cached_meson_options(self):
+        import runpy
+        configure = runpy.run_path(str(ROOT / "tools/build_release.py"))["configure_host"]
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            build = Path(temp) / "host-meson"
+            source.mkdir()
+            # A language-free project exercises option discovery without compiling the host.
+            (source / "meson.build").write_text("project('release-probe', meson_version: '>=1.3.0')\n")
+            options = source / "meson.options"
+            current = (ROOT / "meson.options").read_text()
+            options.write_text("".join(line for line in current.splitlines(True) if "release_version" not in line))
+            subprocess.run(["meson", "setup", build, source], check=True, stdout=subprocess.DEVNULL)
+            options.write_text(current)
+            configure(source, build, "0.2.0")
+            configured = json.loads((build / "meson-info/intro-buildoptions.json").read_text())
+            values = {entry["name"]: entry["value"] for entry in configured}
+            self.assertEqual(values["release_version"], "0.2.0")
+
+
 class ReleaseArchiveTest(unittest.TestCase):
     def test_bundle_omits_finder_metadata_at_every_depth(self):
         import runpy

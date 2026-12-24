@@ -187,10 +187,16 @@ def ios(python, payload, destination):
             run("xcrun", "libtool", "-static", "-o", target / name, *outputs)
 
 
+def configure_host(source, build, version):
+    # Reconfigure validates new options against the previous checkout's cached schema.
+    reset(build)
+    run("meson", "setup", build, source, "--prefix=/",
+        "--libdir=lib", f"-Drelease_version={version}", "-Dpkgconfig.relocatable=true", "-Djni=true", "-Dpython_bridge=false")
+
+
 def host(destination, version):
     build = BUILD / "release-inputs/host-meson"
-    run("meson", "setup", "--reconfigure", build, ROOT, "--prefix=/",
-        "--libdir=lib", f"-Drelease_version={version}", "-Dpkgconfig.relocatable=true", "-Djni=true", "-Dpython_bridge=false")
+    configure_host(ROOT, build, version)
     run("meson", "compile", "-C", build)
     run("meson", "test", "-C", build, "--print-errorlogs")
     run("meson", "install", "-C", build, "--destdir", destination)

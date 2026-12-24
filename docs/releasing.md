@@ -50,6 +50,9 @@ export ANDROID_HOME=/path/to/android/sdk
 ./scripts/release.sh --version 0.1.3
 ```
 
+Each release starts with a fresh `build/release-inputs/host-meson` directory so
+Meson reads the current checkout’s build options.
+
 The script runs the source tests, writes the bundles to `build/release/dist`, and
 verifies their checksums and integration with a temporary consumer project. For
 device or simulator smoke tests, run `python3.13 tools/verify_release.py build/release/dist`
