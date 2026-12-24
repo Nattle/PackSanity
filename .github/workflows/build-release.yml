@@ -41,7 +41,7 @@ jobs:
       - run: |
           python -m pip install meson ninja
           sdkmanager 'ndk;27.3.13750724' 'cmake;3.22.1' 'platforms;android-37.0' 'build-tools;37.0.0'
-      - run: scripts/release.sh --version "${RELEASE_VERSION#v}"
+      - run: scripts/release.sh --version "${RELEASE_VERSION#v}" --build-only
       - uses: actions/upload-artifact@v6
         with:
           name: packsanity-mobile-and-macos

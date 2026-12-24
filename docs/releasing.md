@@ -45,51 +45,56 @@ then Homebrew’s `openjdk@21`, then Gradle’s Java toolchain. It prints the se
 JDK before running tests. To select Homebrew’s JDK explicitly, run
 `export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"`.
 
+For a local build without tagging or uploading, run
+
 ```sh
 export ANDROID_HOME=/path/to/android/sdk
-./scripts/release.sh --version 0.1.3
+./scripts/release.sh --version 0.2.0 --build-only
 ```
 
-Each release starts with a fresh `build/release-inputs/host-meson` directory so
-Meson reads the current checkout’s build options.
+The script runs the source tests, builds the mobile and macOS archives in
+`build/release/dist`, and verifies their checksums and integration with a temporary
+consumer project. The host build starts with a fresh `build/release-inputs/host-meson`
+directory to pick up current Meson options. To add device or simulator smoke tests,
+run `python3.13 tools/verify_release.py build/release/dist` with `--android-device SERIAL`
+or `--ios-simulator UUID`.
 
-The script runs the source tests, writes the bundles to `build/release/dist`, and
-verifies their checksums and integration with a temporary consumer project. For
-device or simulator smoke tests, run `python3.13 tools/verify_release.py build/release/dist`
-with `--android-device SERIAL` or `--ios-simulator UUID`.
+## Publish a GitHub release
 
-On success the script prints the version, source commit, verification status, output
-directory and filenames. It leaves tagging and publishing to the [staging step](#stage-the-release).
-The directory exists before verification finishes, so check the exit status or
-completion message before using the archives.
-
-On an x86_64 Linux machine or VM, check out the same commit and run
-`./scripts/release.sh --version 0.1.3 --host-only`. With a C compiler, JDK 21,
-Meson, and Ninja installed, it builds and tests the Lua and JNI libraries and writes
-the bundle and manifest to `build/release/dist-host-linux-x86_64`.
-
-The release workflow runs on manual dispatch. Select `mobile`, `linux-host`, or
-`all` and download the resulting artifacts. To build just the Linux bundle for a
-pushed tag, dispatch the [release workflow](../.github/workflows/build-release.yml)
-at that tag.
+Use a clean checkout on your Mac with Git push access to `origin` and GitHub CLI
+authenticated for the same repository. The account needs permission to create tags
+and releases, and to dispatch Actions when a Linux bundle is missing.
 
 ```sh
-gh workflow run build-release.yml --ref v0.1.3 -f version=0.1.3 -f target=linux-host
+./scripts/release.sh --version 0.2.0 --dry-run
+./scripts/release.sh --version 0.2.0
 ```
 
-## Stage the release
+The second command asks for confirmation, builds and verifies locally, then pushes
+the version tag. It uses a matching local Linux bundle if available. Otherwise it
+dispatches only the Linux host job at the tag, waits for completion and downloads
+its output. It checks the version, source commit, source digest and archive checksums
+before uploading four archives and two manifests to a draft. It downloads the draft
+and compares every file with the local copy before publishing and printing the URL.
+Versions with a hyphen are published as prereleases.
 
-Build both sets of bundles from a clean checkout of the same commit and push its
-version tag. Copy the Linux output directory alongside the mobile and macOS
-output, then use the authenticated GitHub CLI to create a draft release with both
-manifests and all archives.
+- `--tag v0.2.0` is equivalent to `--version 0.2.0`.
+- `--reuse` uses the existing `build/release/dist` and reruns consumer verification.
+  The tag targets the commit recorded in the manifest, even after pulling newer
+  scripts. That commit must be in the current history and match the source digest.
+- `--draft` pushes the tag and uploads the verified assets but leaves publication
+  for review. Run again with `--reuse` to publish or retry an interrupted upload.
+  The script refuses to replace published releases or move a conflicting tag.
+- `--yes` skips interactive confirmation. `--dry-run` checks the local plan without
+  building, contacting GitHub or writing a tag.
+
+To avoid GitHub builds entirely, run the following on an x86-64 Linux machine or VM
+at the same commit with a C/C++ compiler, JDK 21, Meson, Ninja and Python 3.13.
 
 ```sh
-version=0.1.3
-dist=build/release/dist
-linux_dist=build/release/dist-host-linux-x86_64
-cp "$linux_dist/manifest.json" "$linux_dist/manifest-linux.json"
-gh release create "v$version" --draft --verify-tag --title "PackSanity $version" \
-  "$dist"/packsanity-"$version"-*.tar.gz "$dist/manifest.json" \
-  "$linux_dist/packsanity-$version-lua-linux-x86_64.tar.gz" "$linux_dist/manifest-linux.json"
+./scripts/release.sh --version 0.2.0 --host-only
 ```
+
+Copy the resulting `build/release/dist-host-linux-x86_64` directory into
+`build/release/` on the Mac before releasing. The manual GitHub workflow also
+supports `mobile`, `linux-host` and `all` builds. Its jobs only produce artifacts.

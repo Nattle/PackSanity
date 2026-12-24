@@ -32,7 +32,10 @@ Gradle builds the Kotlin JVM loader and CLI. Make runs Meson to build the Lua ho
 - **Lua JNI.** To include JNI, run `make build MESON_ARGS=-Djni=true`. Point `PACKSANITY_NATIVE_DIR` at `build/meson` when running a JVM consumer.
 - **CPython bridge.** Install Git and Python 3 with pip, then run `make python-native` to build the optional bridge in `build/python-native-meson`. This prepares the pinned CPython, Archipelago, and Universal Tracker runtime. Set `PACKSANITY_PYTHON` to select the bootstrap interpreter for this build or the APWorld checker. [Runtime pins](python/runtime.lock.json)
 
-For Android and iOS bundles, follow the [release build instructions](docs/releasing.md#build-and-verify).
+On macOS, `./scripts/release.sh --version 0.2.0` builds locally and publishes a
+[GitHub release](docs/releasing.md#publish-a-github-release) after confirmation.
+Use `--build-only` for [local bundles](docs/releasing.md#build-and-verify) or
+`--reuse` to release existing verified archives.
 
 ### Pack checker
 

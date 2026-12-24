@@ -216,17 +216,21 @@ def archive(directory, target):
             bundle.add(entry, arcname=entry.name, filter=release_entry)
 
 
-def release_manifest(release, version, files):
+def working_tree_digest():
     git_files = subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT)
     digest = hashlib.sha256()
     for name in sorted(set(git_files.split(b"\0")) - {b""}):
         path = ROOT / os.fsdecode(name)
         if path.is_file():
             digest.update(name + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def release_manifest(release, version, files):
     data = {
         "version": version,
         "sourceBaseCommit": output("git", "rev-parse", "HEAD"),
-        "sourceTreeSha256": digest.hexdigest(),
+        "sourceTreeSha256": working_tree_digest(),
         "runtimeId": LOCK["runtimeId"],
         "cpython": PYTHON_VERSION,
         "archipelago": LOCK["archipelago"],
@@ -269,7 +273,7 @@ def report_release(directory, verified):
     for artifact in manifest["artifacts"]:
         print(f"  {artifact['file']}")
     print("  manifest.json")
-    print("Nothing was published. See docs/releasing.md for GitHub release steps.", flush=True)
+    print("Local build complete.", flush=True)
 
 
 def main():

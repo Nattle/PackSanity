@@ -20,6 +20,143 @@ RELAY_TOWER_WORLD = ROOT / 'tests/fixtures/relay_tower'
 SCENARIOS = ROOT / 'tests/scenarios'
 
 
+class PublishReleaseTest(unittest.TestCase):
+    def setUp(self):
+        import contextlib
+        import io
+        from types import SimpleNamespace
+        from unittest import mock
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        with mock.patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]):
+            import publish_release as publisher
+        self.publisher = publisher
+        self.args = SimpleNamespace(version="0.2.0", reuse=True, draft=False, yes=True, dry_run=False)
+        self.commit = "a" * 40
+        self.head = "b" * 40
+        self.ref = ""
+        self.release = None
+        self.calls = []
+        self.uploads = {}
+        self.corrupt = False
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.dist = Path(temp) / "dist"
+        self.linux = Path(temp) / "linux"
+        self.bundle(self.dist, ["maven", "ios", "lua-darwin-aarch64"])
+        self.enterContext(mock.patch.multiple(
+            publisher, DIST=self.dist, LINUX=self.linux, source_digest=lambda sha: sha,
+            working_tree_digest=lambda: self.head, run=self.run_command, output=self.output,
+            configure_release_jdk=lambda: None, release_info=lambda tag: self.release))
+        self.enterContext(mock.patch.object(shutil, "which", return_value="gh"))
+        self.enterContext(mock.patch.object(publisher.time, "sleep"))
+
+    def bundle(self, directory, targets):
+        directory.mkdir(exist_ok=True)
+        entries = []
+        for target in targets:
+            path = directory / f"packsanity-0.2.0-{target}.tar.gz"
+            path.write_text(target)
+            entries.append({"file": path.name, "sha256": self.publisher.sha256(path)})
+        (directory / "manifest.json").write_text(json.dumps({
+            "sourceBaseCommit": self.commit, "sourceTreeSha256": self.commit,
+            "version": "0.2.0", "artifacts": entries,
+        }))
+
+    def output(self, *cmd):
+        if cmd[:2] == ("git", "rev-parse"):
+            return self.head
+        if cmd[:2] == ("git", "ls-remote"):
+            return self.ref
+        if cmd[:2] == ("git", "remote"):
+            return "git@github.com:Nattle/PackSanity.git"
+        if cmd[:2] == ("gh", "repo"):
+            return "Nattle/PackSanity"
+        if cmd[:3] == ("gh", "run", "list"):
+            return json.dumps([{"databaseId": 42, "headBranch": "v0.2.0"}] if self.dispatched else [])
+        self.fail(cmd)
+
+    dispatched = False
+
+    def run_command(self, *cmd):
+        self.calls.append(cmd)
+        if cmd[:3] == ("gh", "workflow", "run"):
+            self.assertIn("target=linux-host", cmd)
+            self.assertIn("v0.2.0", cmd)
+            self.dispatched = True
+        if cmd[:3] == ("gh", "run", "download"):
+            self.bundle(Path(cmd[-1]), ["lua-linux-x86_64"])
+        if cmd[:3] == ("gh", "release", "create"):
+            self.assertIn("--draft", cmd)
+            self.release = {"isDraft": True, "assets": [], "url": "test-url"}
+        if cmd[:3] == ("gh", "release", "upload"):
+            self.uploads = {path.name: path for path in cmd[4:-1]}
+        if cmd[:3] == ("gh", "release", "download"):
+            for name, path in self.uploads.items():
+                shutil.copyfile(path, Path(cmd[-1]) / name)
+            if self.corrupt:
+                (Path(cmd[-1]) / "manifest.json").write_text("bad upload")
+        if cmd[:3] == ("gh", "release", "edit"):
+            self.assertIn("--draft=false", cmd)
+            self.release["isDraft"] = False
+
+    def test_build_only_and_host_only_never_contact_github(self):
+        from unittest import mock
+        for mode in ("--build-only", "--host-only"):
+            with self.subTest(mode=mode), mock.patch.object(sys, "argv", ["release.sh", "--tag", "v0.2.0", mode]):
+                self.calls.clear()
+                self.publisher.main()
+                self.assertEqual(len(self.calls), 1)
+                self.assertEqual(self.calls[0][:5], (sys.executable, "tools/build_release.py", "--verify",
+                                                     "--version", "0.2.0"))
+                self.assertEqual("--host-only" in self.calls[0], mode == "--host-only")
+
+    def test_default_builds_locally_before_pushing_the_tag(self):
+        self.commit = self.head
+        self.args.reuse = False
+        self.bundle(self.dist, ["maven", "ios", "lua-darwin-aarch64"])
+        self.publisher.publish(self.args)
+        self.assertEqual(self.calls[0], (sys.executable, "tools/build_release.py", "--verify", "--version", "0.2.0"))
+        self.assertEqual(self.calls[1], ("git", "push", "origin", self.head + ":refs/tags/v0.2.0"))
+        self.assertFalse(self.release["isDraft"])
+
+    def test_reuse_tags_original_commit_and_publishes_verified_assets(self):
+        self.publisher.publish(self.args)
+        self.assertIn(("git", "push", "origin", self.commit + ":refs/tags/v0.2.0"), self.calls)
+        self.assertTrue(self.dispatched)
+        self.assertEqual(len(self.uploads), 6)
+        self.assertIn("manifest-linux.json", self.uploads)
+        self.assertFalse(self.release["isDraft"])
+        self.assertFalse(any("tools/build_release.py" in cmd for cmd in self.calls))
+
+    def test_local_linux_retry_keeps_draft_without_workflow_or_retagging(self):
+        self.bundle(self.linux, ["lua-linux-x86_64"])
+        self.ref = self.commit + "\trefs/tags/v0.2.0"
+        self.args.draft = True
+        self.release = {"isDraft": True, "assets": [{"name": "manifest.json"}], "url": "test-url"}
+        self.publisher.publish(self.args)
+        self.assertFalse(self.dispatched)
+        self.assertFalse(any(cmd[:2] == ("git", "push") or cmd[:3] == ("gh", "release", "create")
+                             for cmd in self.calls))
+        self.assertTrue(self.release["isDraft"])
+
+    def test_bad_upload_leaves_draft(self):
+        self.corrupt = True
+        with self.assertRaisesRegex(ValueError, "Downloaded assets"):
+            self.publisher.publish(self.args)
+        self.assertTrue(self.release["isDraft"])
+
+    def test_rejects_wrong_tag_published_release_and_corrupt_input(self):
+        self.ref = self.head + "\trefs/tags/v0.2.0"
+        with self.assertRaisesRegex(ValueError, "different commit"):
+            self.publisher.publish(self.args)
+        self.release = {"isDraft": False}
+        with self.assertRaisesRegex(ValueError, "already published"):
+            self.publisher.publish(self.args)
+        (self.dist / "packsanity-0.2.0-ios.tar.gz").write_text("wrong")
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            self.publisher.publish(self.args)
+        self.assertTrue(all(cmd[:2] == ("git", "merge-base") for cmd in self.calls))
+
+
 class ReleaseJdkTest(unittest.TestCase):
     def test_macos_replaces_runtime_missing_jni_headers_and_keeps_valid_home(self):
         import runpy
@@ -87,7 +224,7 @@ class ReleaseArchiveTest(unittest.TestCase):
                 with self.subTest(verified=verified), contextlib.redirect_stdout(io.StringIO()) as stream:
                     report(dist, verified)
                     summary = stream.getvalue()
-                    for value in ("0.2.0", "abc123", str(dist), "host.tar.gz", "manifest.json", "Nothing was published"):
+                    for value in ("0.2.0", "abc123", str(dist), "host.tar.gz", "manifest.json", "Local build complete"):
                         self.assertIn(value, summary)
                     self.assertEqual("verification passed" in summary, verified)
                     self.assertEqual("verification was skipped" in summary, not verified)
