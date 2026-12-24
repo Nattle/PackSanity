@@ -170,7 +170,7 @@ class NativeBridgeTest(unittest.TestCase):
         output = self.output / 'stream'
         output.mkdir()
         binary, home = compile_probe(self.root, output, stream=True)
-        request = json.dumps({'package_root': 'large_world', 'server_data': 'x' * 200_000})
+        request = json.dumps({'package_root': 'large_world', 'print': True, 'server_data': 'x' * 200_000})
         commands = ['worker:create:0', 'load:0:' + request, 'worker:update:0:{}',
                     'close:0', 'create:0', 'worker:load:0:{"package_root":"next_world"}']
         environment = dict(os.environ)

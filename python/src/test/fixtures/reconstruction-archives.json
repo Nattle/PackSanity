@@ -75,5 +75,33 @@
         "troublesanity": 0
       }
     ]
+  },
+  {
+    "game": "EldenRing",
+    "packageRoot": "eldenring",
+    "version": "0.2.0",
+    "archiveName": "eldenring.apworld",
+    "sourceUrl": "https://github.com/thefifthmatt/SoulsRandomizers/releases/download/eldenring-ap-0.2.0/eldenring.apworld",
+    "sha256": "ef0dc1586d6e0a9be717005d3987ada9408822208d97a6d1373b290a4e9e253b",
+    "companion": {
+      "archiveName": "ERMaps_v0.2.0_2f456c33.zip",
+      "sourceUrl": "https://github.com/thefifthmatt/SoulsRandomizers/releases/download/eldenring-ap-0.2.0/ERMaps_v0.2.0_2f456c33.zip",
+      "sha256": "e4ec57591f6e955ff0ee72a801793360b7e475e8431c8b3c122d43700094059a",
+      "storedData": {"1_0_eldenring_position": [1800, 0, 3200, 4000]},
+      "maps": 52,
+      "marker": {
+        "map_id": "Limgrave Dungeons",
+        "icon_path": "external-pack/player.png",
+        "x": 66,
+        "y": 387,
+        "size": 120
+      }
+    },
+    "options": [
+      {
+        "enemy_rando": 0,
+        "important_at_priority_only": 0
+      }
+    ]
   }
 ]

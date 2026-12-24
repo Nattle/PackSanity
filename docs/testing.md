@@ -190,10 +190,11 @@ OpenSSL installation prefix if the CPython build needs it.
 
 ## Verify the C bridge with real archives
 
-Download the listed archives and save each under its `archiveName` in one directory.
+Download the listed APWorlds and companion ZIP and save each under its `archiveName` in one directory.
 The verifier checks SHA-256 before using each archive and tests reconstruction, exact
 check and inventory state, slot-data rebuilds, reconnects, archive switches, and
-overlapping handles. [Archive URLs, filenames, and checksums](../python/src/test/fixtures/reconstruction-archives.json)
+overlapping handles. The EldenRing fixture checks the tracker version gate, hybrid map
+selection and player coordinates after a slot-data rebuild. [Archive URLs, filenames, and checksums](../python/src/test/fixtures/reconstruction-archives.json)
 
 ```sh
 runtime_python=$(python3 python/tools/prepare_runtime.py)

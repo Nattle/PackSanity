@@ -8,6 +8,9 @@
 
 int main(int argc, char **argv) {
     if (argc != 3) return 3;
+    /* Keep APWorld print output out of the line-oriented response stream. */
+    responses = fdopen(dup(STDOUT_FILENO), "w");
+    if (!responses || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) return 3;
     python_home = argv[1];
     module_path = argv[2];
     /* CPython configures the process stdin stream during interpreter startup. Keep the
@@ -33,6 +36,7 @@ int main(int argc, char **argv) {
     }
     free(line);
     fclose(commands);
+    fclose(responses);
     for (int i = 0; i < 8; i++) packsanity_python_close(states[i]);
     return 0;
 }

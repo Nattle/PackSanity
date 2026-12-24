@@ -10,6 +10,8 @@ import argparse
 import hashlib
 import json
 import os
+from collections import Counter
+from itertools import zip_longest
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +21,9 @@ import tempfile
 # This probe runs in an isolated pinned Python process with only the staged mobile payload.
 FIXTURE_PROBE = '''
 import json, sys
+from NetUtils import encode
+# APWorlds may print during generation. Reserve stdout for the fixture.
+output, sys.stdout = sys.stdout, sys.stderr
 from packsanity_ut_adapter import MobileUniversalTracker
 tracker = MobileUniversalTracker()
 archive, root, game, options = sys.argv[1:]
@@ -29,11 +34,11 @@ ids = sorted(loc.address for loc in mw.get_locations(1) if isinstance(loc.addres
 items = [{'item_id': item.code, 'flags': int(item.classification),
           'location_id': -1, 'player': 1} for item in mw.itempool if item.code is not None][:3]
 checked = ids[:max(0, len(ids) - 68)]
-print(json.dumps({'initialize': {'game': game, 'slot': 1, 'slot_name': 'Native fixture',
+print(encode({'initialize': {'game': game, 'slot': 1, 'slot_name': 'Native fixture',
                    'slot_data': world.fill_slot_data()},
                  'update': {'received_items': items, 'checked_locations': checked,
                             'missing_locations': [i for i in ids if i not in checked]},
-                 'expected_ids': ids}))
+                 'expected_ids': ids}), file=output)
 '''
 
 
@@ -63,9 +68,7 @@ def main():
     by_root = {}
     for fixture in fixtures:
         by_root.setdefault(fixture['packageRoot'], []).append(fixture)
-    ordered = [fixture for batch in zip(*by_root.values()) for fixture in batch]
-    if len(ordered) != len(fixtures):
-        raise RuntimeError('Fixture groups must contain the same number of archives')
+    ordered = [fixture for batch in zip_longest(*by_root.values()) for fixture in batch if fixture]
     for fixture in ordered:
         archive = args.archives / fixture['archiveName']
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -77,7 +80,15 @@ def main():
                  fixture['packageRoot'], fixture['game'], json.dumps(options)],
                 env=environment, check=True, capture_output=True, text=True, timeout=60,
             )
-            cases.append((fixture, options, json.loads(probe.stdout), archive))
+            case = json.loads(probe.stdout)
+            if companion := fixture.get('companion'):
+                pack = args.archives / companion['archiveName']
+                with pack.open('rb') as stream:
+                    if hashlib.file_digest(stream, 'sha256').hexdigest() != companion['sha256']:
+                        raise RuntimeError(f'Companion checksum mismatch: {pack}')
+                case['initialize']['external_pack_path'] = str(pack)
+                case['update']['stored_data'] = companion['storedData']
+            cases.append((fixture, options, case, archive))
     with tempfile.TemporaryDirectory() as directory:
         binary, home = compile_probe(root, Path(directory), stream=True)
         commands = []
@@ -162,14 +173,26 @@ def main():
             initialization, state, late_state, complete, incomplete, rebuilt = replies[index * 9 + 2:index * 9 + 8]
             assert initialization['game'] == fixture['game']
             assert state['game'] == fixture['game']
-            actual_ids = sorted(loc['id'] for loc in state['locations'])
-            assert actual_ids == case['expected_ids'], f'Server check mismatch: {archive.name} {options}'
-            checked = sum(loc['checked'] for loc in state['locations'])
-            assert checked == len(case['update']['checked_locations'])
-            assert sum(item['count'] for item in state['inventory']) == len(case['update']['received_items'])
-            assert sorted(loc['id'] for loc in late_state['locations']) == case['expected_ids']
-            assert sum(loc['checked'] for loc in late_state['locations']) == checked + 1
-            assert sum(item['count'] for item in late_state['inventory']) == len(case['update']['received_items']) + 1
+            if companion := fixture.get('companion'):
+                assert set(companion['storedData']) <= set(initialization['required_stored_data_keys'])
+                assert not initialization['external_map_pack_missing']
+                assert sorted(loc['id'] for loc in initialization['locations']) == case['expected_ids']
+                for replay in (state, late_state, rebuilt):
+                    assert len(replay['map']['maps']) == companion['maps']
+                    assert replay['map']['active_map_id'] == companion['marker']['map_id']
+                    assert replay['map']['player_markers'] == [companion['marker']]
+            update = case['update']
+            checked = len(update['checked_locations'])
+            for replay, extra in ((state, 0), (late_state, 1)):
+                locations = replay['locations']
+                assert sorted(loc['id'] for loc in locations) == case['expected_ids'], archive.name
+                assert all(loc['reachable'] is not None for loc in locations), archive.name
+                expected_checks = update['checked_locations'] + update['missing_locations'][:extra]
+                assert sorted(loc['id'] for loc in locations if loc['checked']) == sorted(expected_checks)
+                receipts = update['received_items'] + update['received_items'][:extra]
+                expected_inventory = Counter(item['item_id'] for item in receipts)
+                actual_inventory = {row['id']: row['count'] for row in replay['inventory'] if row['count']}
+                assert actual_inventory == expected_inventory, (archive.name, options, actual_inventory, expected_inventory)
             expected_complete = set(case['expected_ids'][:-1])
             assert {row['id'] for row in complete['locations']} == expected_complete
             assert all(row['checked'] for row in complete['locations'])
@@ -185,15 +208,18 @@ def main():
             for key in ('locations', 'inventory', 'regions', 'entrances'):
                 assert rebuilt[key] == fresh[key], f'Rebuilt {key} differed from fresh {archive.name} {options}'
             report.append({'archive': archive.name, 'sha256': fixture['sha256'], 'options': options,
-                           'checks': len(actual_ids), 'checked': checked, 'late_update_checked': checked + 1,
+                           'checks': len(case['expected_ids']), 'checked': checked, 'late_update_checked': checked + 1,
                            'rebuild_options': cases[alternate_index][1], 'complete_subset': len(expected_complete),
                            'server_only_id': 2**53 - 1,
+                           'companion': fixture.get('companion'),
                            'passed': True})
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps({
         'python': lock['cpython']['version'],
         'runtimeId': runtime_id,
         'adapter': lock['adapter']['version'],
+        'universalTracker': lock['universalTracker']['version'],
+        'archipelago': lock['archipelago']['version'],
         'overlap_and_failed_update_recovery': True,
         'cases': report,
     }, indent=2) + '\n')

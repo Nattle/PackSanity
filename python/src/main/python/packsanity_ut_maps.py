@@ -251,7 +251,8 @@ def _update_graph_markers(
     hidden_entrances = getattr(world, "ut_map_page_hidden_entrances", {}) or {}
     hidden_events = getattr(world, "ut_map_page_hidden_events", {}) or {}
     hidden_checks = getattr(world, "ut_map_page_hidden_locations", {}) or {}
-    progress = SimpleNamespace(state=state)
+    # Mobile projects normal reachability only. UT also accepts an optional glitches state.
+    progress = SimpleNamespace(state=state, glitches_state=None)
     graph = {"entrance": (entrances, map_entrance_status), "event": (events, map_event_status)}
     statuses = {"entrance": {}, "event": {}}
 

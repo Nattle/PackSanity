@@ -54,6 +54,9 @@ class MapGraphMarkersTest(unittest.TestCase):
                 _update_graph_markers(world, session, state, snapshot)
                 return snapshot["maps"][0]
 
+            door.access_rule = lambda state: False
+            self.assertEqual([("North Door", "blocked"), ("Pot", "blocked")], self.states(project()))
+            door.access_rule = lambda state: True
             initial = project()
             self.assertEqual([("North Door", "available"), ("Pot", "blocked")], self.states(initial))
             self.assertEqual([{"location_id": 9, "x": 5.5, "y": 7.0, "size": 8.0}], initial["locations"])

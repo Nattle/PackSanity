@@ -117,6 +117,9 @@ Serialize native calls and use a new handle or process when switching APWorlds. 
 
 [Fixture commands and scenarios](docs/testing.md)
 
+The [native replay](docs/testing.md#verify-the-c-bridge-with-real-archives) includes EldenRing
+0.2.0 and ERMaps for slot-data, map selection and player-position checks.
+
 ### Run the suites
 
 ```sh

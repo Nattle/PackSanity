@@ -9,6 +9,7 @@
 static PackSanityPythonState *states[8];
 static const char *python_home;
 static const char *module_path;
+static FILE *responses;
 
 static void *execute(void *argument) {
     char *command = argument;
@@ -38,8 +39,8 @@ static void *execute(void *argument) {
     } else {
         exit(3);
     }
-    printf("%s %s\n", ok ? "OK" : "ERROR", ok ? (result ? result : "null") : (error ? error : "unknown"));
-    fflush(stdout);
+    fprintf(responses, "%s %s\n", ok ? "OK" : "ERROR", ok ? (result ? result : "null") : (error ? error : "unknown"));
+    fflush(responses);
     packsanity_python_free_string(result);
     packsanity_python_free_string(error);
     return NULL;
@@ -47,6 +48,7 @@ static void *execute(void *argument) {
 
 int main(int argc, char **argv) {
     if (argc < 4) return 3;
+    responses = stdout;
     python_home = argv[1];
     module_path = argv[2];
     for (int i = 3; i < argc; i++) {
