@@ -1,7 +1,7 @@
 # Preserve vendored upstream bytes, including its original EOF whitespace.
 native/vendor/** -whitespace
 # Gradle's Windows launcher deliberately uses CRLF.
-gradlew.bat text eol=crlf whitespace=cr-at-eol
+gradlew.bat -text whitespace=cr-at-eol
 # Preserve EOF spacing in runtime sources.
 python/src/main/python/*.py whitespace=-blank-at-eof
 lua/poptracker_host/*.lua whitespace=-blank-at-eof
