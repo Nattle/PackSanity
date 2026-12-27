@@ -18,13 +18,13 @@ covers native linking, asset installation and session ownership.
 
 ## PopTracker engine
 
-The native library builds the [pinned PopTracker 0.36.0 core](native/vendor/poptracker/README.md) from source. PopTracker handles JSON registration, Lua objects, item changes, provider counts and accessibility. PackSanity selects archive layers, reports compatibility issues, and projects state into the existing client models. The CLI and embedded runtimes use the same engine.
+The native library builds the [pinned PopTracker 0.36.0 core](native/upstream/README.md) from source. PopTracker handles JSON registration, Lua objects, item changes, provider counts and accessibility. PackSanity selects archive layers, reports compatibility issues, and projects state into the existing client models. The CLI and embedded runtimes use the same engine.
 
 For packs without item callbacks, `LuaPackSession.setProviderCounts` supplies inventory to Lua queries and native region rules. When pack callbacks take over, the session discards those counts and returns to the pack’s own items.
 
 Use matching loader and native library versions. The bundled Lua bootstrap requires the native tracker bindings. The [compatibility matrix](docs/compatibility-matrix.md#poptracker) covers section paths, read modes, and features that require an application.
 
-To audit local changes, [compare the snapshot with the pinned upstream Git objects](native/vendor/poptracker/README.md#verifying-the-snapshot) using `tools/verify_poptracker.py`.
+The first native build downloads PopTracker, luaglue and Lua 5.4.9 using [SHA-256 pins](native/upstream/sources.lock.json). The PopTracker archive also supplies the JSON header. Run `python3 tools/prepare_native.py` to prefetch them for offline native builds. The verified archives and patched sources stay under the ignored `build/` directory. [Review the headless adaptations](native/upstream/README.md#local-adaptations).
 
 ## Build from source
 

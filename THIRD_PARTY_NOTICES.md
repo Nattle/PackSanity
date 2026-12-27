@@ -4,7 +4,7 @@
 
 PackSanity includes a modified headless subset of [PopTracker](https://github.com/black-sliver/PopTracker/tree/575ee4b29be8e555b7bfa4895e4206f246b399be)
 by black-sliver and contributors under GPL version 3. See LICENSE and
-`native/vendor/poptracker/README.md` for the source revisions and changes.
+`native/upstream/README.md` for the source revisions and changes.
 
 ### luaglue
 
@@ -78,11 +78,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Lua 5.4.9 (vendored source)
+## Lua 5.4.9 (pinned source)
 
 Copyright © 1994–2026 Lua.org, PUC-Rio.
 
-PackSanity compiles the unmodified Lua 5.4.9 sources in `native/vendor/lua-5.4.9`.
+PackSanity compiles the unmodified Lua 5.4.9 sources from the [official release](https://www.lua.org/ftp/lua-5.4.9.tar.gz).
 Their original copyright and license are also present in the source distribution.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

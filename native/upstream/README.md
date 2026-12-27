@@ -1,18 +1,23 @@
-# PopTracker headless source dependency
+# Native source dependencies
 
-The Meson, Android and iOS builds compile the same C++17 sources directly into
-PackSanity. This snapshot is self-contained. No desktop executable, SDL, network
-client, Git submodule checkout or download is needed at build time.
+Meson, Android CMake and the iOS release builder run `python3 tools/prepare_native.py`.
+The script checks the SHA-256 of each archive against [sources.lock.json](sources.lock.json)
+before reading it. A missing or corrupt cache entry triggers a download. A checksum
+mismatch on download stops configuration. Keep `build/native-downloads/` for offline reuse.
+The script stages only selected files under `build/native-sources/`, reapplies
+[headless.patch](headless.patch) with Git and installs the in-memory [Pack adapter](pack.h).
+Edits to generated files are overwritten during configuration.
 
 | Source | Files |
 | --- | --- |
 | [PopTracker v0.36.0](https://github.com/black-sliver/PopTracker/tree/575ee4b29be8e555b7bfa4895e4206f246b399be) (GPLv3) | Selected files under `src/core`, `src/luasandbox/require.h`, the file reader from `src/luasandbox/luapackio.cpp`, and LICENSE |
 | [luaglue](https://github.com/black-sliver/luaglue/tree/3e8bcfc043db33a2efe8b9a03e7dfc20ad3f2cb0) (MIT) | Headers and LICENSE from PopTracker's pinned submodule |
 | [JSON for Modern C++ 3.12.0](https://github.com/black-sliver/PopTracker/tree/575ee4b29be8e555b7bfa4895e4206f246b399be/lib/json) (MIT) | `lib/json/include/nlohmann/json.hpp` and its license |
+| [Lua 5.4.9](https://www.lua.org/ftp/lua-5.4.9.tar.gz) (MIT) | C sources and headers from `src`, README and `doc/readme.html` |
 
 ## Local adaptations
 
-PackSanity modified the snapshot on 2026-12-12. The upstream tracker owns
+PackSanity adapted the PopTracker sources on 2026-12-12. The upstream tracker owns
 item state, code lookup, rule evaluation, accessibility and registration. The
 adapter in `../../src/poptracker.cpp` manages its lifetime, connects signals,
 and exposes registration results and operations through the existing Lua host.
@@ -37,29 +42,17 @@ and exposes registration results and operations through the existing Lua host.
   The headless script adapter follows `src/core/scripthost.cpp` for watch dispatch.
   Applications supply frames, AP packets and UI actions.
 
-## Verifying the snapshot
-
-From the PackSanity root, run the following with an upstream checkout that includes
-the pinned commit and its luaglue submodule.
-
-```sh
-python3 tools/verify_poptracker.py /path/to/PopTracker --diff
-```
-
-Use `--luaglue /path/to/luaglue` for a separate clone. The comparison reads Git
-objects at the pin, regardless of the checked-out branch. It expects 33 identical
-files, 13 functional adaptations and five headers with only `[[maybe_unused]]`
-annotations. The verifier compares the latter byte for byte after removing the annotations. A changed file count or adaptation
-list fails the check. Review the diff even when the list is unchanged, since
-additional edits inside an adapted file still require review.
-
 ## Updating
 
-Start with a clean checkout of the pinned revision and initialize `lib/luaglue`.
-Compare the files listed above with their upstream counterparts. Apply the
-upstream diff from the pin to the new revision, reviewing the local adaptations
-and any changed APIs. Keep the in-memory Pack adapter and port changes to the
-file reader from LuaPackIO. Update this pin, the licenses, THIRD_PARTY_NOTICES.md,
-the host's PopVersion and the compatibility matrix together. Check the Meson
-source list if files change. Run the tests in docs/testing.md, including both
-pack checkers, then verify the mobile builds as described in docs/releasing.md.
+Verify new archive hashes against the intended releases and match luaglue to
+PopTracker’s submodule revision. Update the lock and review the selected files,
+including licenses. Rebase the patch on a clean copy of the new selection.
+To regenerate it, place the original and adapted PopTracker trees in sibling
+directories named `a` and `b`, omit the local `core/pack.h` from both, and run
+`git diff --no-index --no-prefix -U2 a b` from their parent. Git exits with 1
+when it finds differences. Save the reviewed diff as `headless.patch`.
+
+Run `python3 tools/prepare_native.py` from the repository root. Check the Meson
+source list, THIRD_PARTY_NOTICES.md, the host’s PopVersion and the compatibility
+matrix. Run the [regression suites](../../docs/testing.md) and verify the
+[mobile builds](../../docs/releasing.md).

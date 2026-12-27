@@ -1,0 +1,48 @@
+{
+  "lua": {
+    "version": "5.4.9",
+    "sourceUrl": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+    "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+  },
+  "poptracker": {
+    "version": "0.36.0",
+    "sourceUrl": "https://codeload.github.com/black-sliver/PopTracker/tar.gz/575ee4b29be8e555b7bfa4895e4206f246b399be",
+    "sha256": "615c3959176481d7104cf1f58203e5bc43a37f280739538fa65e6718ec26833a",
+    "coreFiles": [
+      "accessibilitylevel.h",
+      "baseitem.cpp",
+      "baseitem.h",
+      "direction.h",
+      "fs.h",
+      "imagereference.cpp",
+      "imagereference.h",
+      "jsonitem.cpp",
+      "jsonitem.h",
+      "jsonutil.h",
+      "layoutclass.cpp",
+      "layoutclass.h",
+      "layoutnode.cpp",
+      "layoutnode.h",
+      "layouttypes.h",
+      "location.cpp",
+      "location.h",
+      "locationsection.cpp",
+      "locationsection.h",
+      "luaitem.cpp",
+      "luaitem.h",
+      "map.cpp",
+      "map.h",
+      "rule.h",
+      "signal.h",
+      "tracker.cpp",
+      "tracker.h",
+      "util.h",
+      "version.cpp",
+      "version.h"
+    ]
+  },
+  "luaglue": {
+    "sourceUrl": "https://codeload.github.com/black-sliver/luaglue/tar.gz/3e8bcfc043db33a2efe8b9a03e7dfc20ad3f2cb0",
+    "sha256": "0399b839bb1621d557bf645cb0c19a835f2de9bb4f673063d5d5061999ebef47"
+  }
+}

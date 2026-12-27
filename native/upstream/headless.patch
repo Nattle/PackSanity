@@ -1,0 +1,1146 @@
+diff --git a/core/direction.h b/core/direction.h
+index 49920a6..3d883cf 100644
+--- a/core/direction.h
++++ b/core/direction.h
+@@ -11,5 +11,5 @@ enum class Direction {
+     DOWN
+ };
+-static std::string to_string(Direction dir)
++[[maybe_unused]] static std::string to_string(Direction dir)
+ {
+     switch (dir) {
+diff --git a/core/jsonitem.cpp b/core/jsonitem.cpp
+index a4ef207..477ce20 100644
+--- a/core/jsonitem.cpp
++++ b/core/jsonitem.cpp
+@@ -61,5 +61,5 @@ JsonItem JsonItem::FromJSON(json& j)
+     item._disabledImg   = to_string(j["disabled_img"], item._img);
+     item._minCount      = to_int(j["min_quantity"], 0);
+-    item._maxCount      = to_int(j["max_quantity"], std::min(-1, item._minCount - 1));
++    item._maxCount      = to_int(j["max_quantity"], std::min(-1, item._minCount == INT_MIN ? INT_MIN : item._minCount - 1));
+     item._increment     = to_int(j["increment"], 1);
+     item._decrement     = to_int(j["decrement"], item._increment);
+@@ -364,5 +364,5 @@ bool JsonItem::_changeStateImpl(BaseItem::Action action) {
+     } else {
+         // not implemented
+-        printf("Unimplemented item action for type=%s\n", Type2Str(_type).c_str());
++        fprintf(stderr, "Unimplemented item action for type=%s\n", Type2Str(_type).c_str());
+         return false;
+     }
+@@ -434,5 +434,5 @@ int JsonItem::Lua_Index(lua_State *L, const char* key) {
+         return 1;
+     }
+-    printf("Get JsonItem(%s).%s unknown\n", _name.c_str(), key);
++    fprintf(stderr, "Get JsonItem(%s).%s unknown\n", _name.c_str(), key);
+     return 0;
+ }
+@@ -563,5 +563,5 @@ bool JsonItem::Lua_NewIndex(lua_State *L, const char *key) {
+         return true;
+     }
+-    printf("Set JsonItem(%s).%s unknown\n", _name.c_str(), key);
++    fprintf(stderr, "Set JsonItem(%s).%s unknown\n", _name.c_str(), key);
+     return false;
+ }
+diff --git a/core/jsonutil.h b/core/jsonutil.h
+index 45818d8..2fa6339 100644
+--- a/core/jsonutil.h
++++ b/core/jsonutil.h
+@@ -1,2 +1,3 @@
++#include <optional>
+ #ifndef _CORE_JSONUTIL_H
+ #define _CORE_JSONUTIL_H
+@@ -32,5 +33,5 @@ struct adl_serializer<std::optional<T> > {
+ NLOHMANN_JSON_NAMESPACE_END
+ 
+-static nlohmann::json parse_jsonc(std::string& s)
++[[maybe_unused]] static nlohmann::json parse_jsonc(std::string& s)
+ {
+     using nlohmann::json;
+@@ -97,5 +98,5 @@ static T<std::string> commasplit(std::string&& s)
+ 
+ 
+-static bool to_bool(const nlohmann::json& j, bool dflt)
++[[maybe_unused]] static bool to_bool(const nlohmann::json& j, bool dflt)
+ {
+     if (j.type() == nlohmann::json::value_t::boolean) return j.get<bool>();
+@@ -111,5 +112,5 @@ static std::string to_string(const nlohmann::json& j, const std::string& dflt)
+     return (j.type() == nlohmann::json::value_t::string) ? j.get<std::string>() : dflt;
+ }
+-static std::string to_string(const nlohmann::json& j, const std::string& key, const std::string& dflt)
++[[maybe_unused]] static std::string to_string(const nlohmann::json& j, const std::string& key, const std::string& dflt)
+ {
+     if (j.type() != nlohmann::json::value_t::object) return dflt;
+@@ -118,5 +119,5 @@ static std::string to_string(const nlohmann::json& j, const std::string& key, co
+     return to_string(it.value(),dflt);
+ }
+-static int to_int(const nlohmann::json& j, int dflt)
++[[maybe_unused]] static int to_int(const nlohmann::json& j, int dflt)
+ {
+     if (j.type() == nlohmann::json::value_t::number_integer) return j.get<int>();
+@@ -131,5 +132,5 @@ static int to_int(const nlohmann::json& j, int dflt)
+     return dflt;
+ }
+-static Direction to_direction(const nlohmann::json& j, Direction dflt=Direction::UNDEFINED)
++[[maybe_unused]] static Direction to_direction(const nlohmann::json& j, Direction dflt=Direction::UNDEFINED)
+ {
+     std::string s = to_string(j,"");
+diff --git a/core/layoutclass.h b/core/layoutclass.h
+index f8ee2a8..98f9463 100644
+--- a/core/layoutclass.h
++++ b/core/layoutclass.h
+@@ -56,5 +56,5 @@ protected:
+ };
+ 
+-static void from_json(const nlohmann::json& j, LayoutClass& p)
++[[maybe_unused]] static void from_json(const nlohmann::json& j, LayoutClass& p)
+ {
+     p.from_json(j);
+diff --git a/core/layouttypes.h b/core/layouttypes.h
+index cd540cc..fa86e8f 100644
+--- a/core/layouttypes.h
++++ b/core/layouttypes.h
+@@ -39,5 +39,5 @@ struct Spacing final {
+ };
+ 
+-static void from_json(const nlohmann::json& j, Size& s)
++[[maybe_unused]] static void from_json(const nlohmann::json& j, Size& s)
+  {
+     s = {-1, -1};
+diff --git a/core/location.cpp b/core/location.cpp
+index 81635ec..60ab221 100644
+--- a/core/location.cpp
++++ b/core/location.cpp
+@@ -306,9 +306,9 @@ void Location::dump(bool compact)
+     if (compact) {
+         for (const auto& sec: _sections)
+-            printf("@%s/%s: ...\n", _id.c_str(), sec.getName().c_str());
++            fprintf(stderr, "@%s/%s: ...\n", _id.c_str(), sec.getName().c_str());
+         return;
+     }
+     
+-    printf("%s%s%s = {\n  map_locations = [ ", 
++    fprintf(stderr, "%s%s%s = {\n  map_locations = [ ", 
+         _parentName.empty()?"":_parentName.c_str(),
+         _parentName.empty()?"":" -> ",
+@@ -318,17 +318,17 @@ void Location::dump(bool compact)
+         if (!firstMapLocation) printf(", ");
+         firstMapLocation = false;
+-        printf("{ [%d,%d] in \"%s\" }", mapLocation.getX(), mapLocation.getY(), mapLocation.getMap().c_str());
++        fprintf(stderr, "{ [%d,%d] in \"%s\" }", mapLocation.getX(), mapLocation.getY(), mapLocation.getMap().c_str());
+     }
+-    printf(" ],\n  sections = [\n");
++    fprintf(stderr, " ],\n  sections = [\n");
+     bool firstSection = true;
+     for (const auto& section : _sections) {
+         if (!firstSection) printf(",\n");
+         firstSection = false;
+-        printf("    { \"%s\", %d items + %d hosted, rules = [\n", 
++        fprintf(stderr, "    { \"%s\", %d items + %d hosted, rules = [\n", 
+                 section.getName().c_str(),
+                 section.getItemCount(), (int)section.getHostedItems().size());
+         bool firstRule = true;
+         for (const auto& rule : section.getAccessRules()) {
+-            printf("   %s (", firstRule ? "  " : "OR");
++            fprintf(stderr, "   %s (", firstRule ? "  " : "OR");
+             firstRule = false;
+             bool firstTest = true;
+@@ -336,12 +336,12 @@ void Location::dump(bool compact)
+                 if (!firstTest) printf(" AND ");
+                 firstTest = false;
+-                printf("%s", test.c_str());
++                fprintf(stderr, "%s", test.c_str());
+             }
+-            printf(")\n");
++            fprintf(stderr, ")\n");
+         }
+-        printf("    ] }");
++        fprintf(stderr, "    ] }");
+     }
+-    printf("\n");
+-    printf("  ]\n}\n");
++    fprintf(stderr, "\n");
++    fprintf(stderr, "  ]\n}\n");
+ }
+ #endif
+diff --git a/core/locationsection.cpp b/core/locationsection.cpp
+index 5549868..2d5b05f 100644
+--- a/core/locationsection.cpp
++++ b/core/locationsection.cpp
+@@ -230,4 +230,8 @@ int LocationSection::Lua_Index(lua_State *L, const char *key)
+     }
+     if (strcmp(key, "AccessibilityLevel") == 0) {
++        if (_hostAccessibility) {
++            lua_pushinteger(L, *_hostAccessibility);
++            return 1;
++        }
+         lua_getglobal(L, "Tracker");
+         Tracker* tracker = Tracker::luaL_testthis(L, -1);
+diff --git a/core/locationsection.h b/core/locationsection.h
+index 4c361fd..44d9c82 100644
+--- a/core/locationsection.h
++++ b/core/locationsection.h
+@@ -1,2 +1,3 @@
++#include <optional>
+ #pragma once
+ 
+@@ -25,4 +26,6 @@ std::string_view HighlightToString(Highlight highlight);
+ class LocationSection final : public LuaInterface<LocationSection> {
+     friend class LuaInterface;
++    friend struct PackSanityTracker;
++    std::optional<int> _hostAccessibility;
+ public:
+     static LocationSection FromJSON(
+diff --git a/core/luaitem.cpp b/core/luaitem.cpp
+index ab10fd7..2fa3483 100644
+--- a/core/luaitem.cpp
++++ b/core/luaitem.cpp
+@@ -1,3 +1,4 @@
+ #include "luaitem.h"
++extern void packsanity_callback_error(lua_State*);
+ #include <luaglue/luamethod.h>
+ #include <luaglue/lua_json.h>
+@@ -98,5 +99,9 @@ int LuaItem::Lua_Index(lua_State *L, const char* key) {
+ 
+ bool LuaItem::Lua_NewIndex(lua_State *L, const char *key) {
+-    // TODO: lua_unref old references when assigning for callbacks
++    // PackSanity permits replacing and removing callbacks during a session.
++    auto replace = [L](LuaRef& slot) {
++        if (slot.valid()) luaL_unref(L, LUA_REGISTRYINDEX, slot.ref);
++        slot.ref = lua_isnil(L, -1) ? LUA_NOREF : luaL_ref(L, LUA_REGISTRYINDEX);
++    };
+     _L = L;
+     if (strcmp(key,"Name")==0) {
+@@ -139,29 +144,29 @@ bool LuaItem::Lua_NewIndex(lua_State *L, const char *key) {
+         return true;
+     } else if (strcmp(key,"OnLeftClickFunc")==0) {
+-        _onLeftClickFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_onLeftClickFunc);
+         return true;
+     } else if (strcmp(key,"OnRightClickFunc")==0) {
+-        _onRightClickFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_onRightClickFunc);
+         return true;
+     } else if (strcmp(key,"OnMiddleClickFunc") == 0) {
+-        _onMiddleClickFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_onMiddleClickFunc);
+         return true;
+     } else if (strcmp(key,"CanProvideCodeFunc")==0) {
+-        _canProvideCodeFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_canProvideCodeFunc);
+         return true;
+     } else if (strcmp(key,"ProvidesCodeFunc")==0) {
+-        _providesCodeFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_providesCodeFunc);
+         return true;
+     } else if (strcmp(key,"AdvanceToCodeFunc")==0) {
+-        _advanceToCodeFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_advanceToCodeFunc);
+         return true;
+     } else if (strcmp(key,"SaveFunc")==0) {
+-        _saveFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_saveFunc);
+         return true;
+     } else if (strcmp(key,"LoadFunc")==0) {
+-        _loadFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_loadFunc);
+         return true;
+     } else if (strcmp(key,"PropertyChangedFunc")==0) {
+-        _propertyChangedFunc.ref = luaL_ref(L, LUA_REGISTRYINDEX); // pop copy and store
++        replace(_propertyChangedFunc);
+         return true;
+     } else if (strcmp(key,"PotentialIcon")==0) {
+@@ -182,8 +187,10 @@ bool LuaItem::Lua_NewIndex(lua_State *L, const char *key) {
+             _potentialCodes.emplace();
+             const lua_Integer n = luaL_len(L, -1);
++            if (n < 0 || n > 65536) luaL_error(L, "Too many PotentialCodes");
+             _potentialCodes->reserve(static_cast<size_t>(n));
+             for (lua_Integer i = 1; i <= n; i++) {
+                 if (lua_geti(L, -1, i) == LUA_TNIL)
+                     break; // TODO: readable error?
++                if (!lua_isstring(L, -1)) luaL_error(L, "Expected a string in PotentialCodes");
+                 _potentialCodes->emplace_back(lua_tostring(L, -1));
+                 lua_pop(L, 1);
+@@ -194,5 +201,5 @@ bool LuaItem::Lua_NewIndex(lua_State *L, const char *key) {
+             const std::string msg = std::string("Unsupported type for \"") + key
+                     + "\" of \"" + Lua_Name + "\". Expected table or nil.";
+-            luaL_error(L, msg.c_str());
++            luaL_error(L, "%s", msg.c_str());
+             return false;
+         }
+@@ -215,5 +222,6 @@ bool LuaItem::canProvideCode(const std::string& code) const
+     lua_pushstring(_L, code.c_str()); // arg2: code
+     if (lua_pcall(_L, 2, 1, 0)) {
+-        printf("Error calling Item:CanProvideCode: %s\n", lua_tostring(_L, -1));
++        packsanity_callback_error(_L);
++        fprintf(stderr, "Error calling Item:CanProvideCode: %s\n", lua_tostring(_L, -1));
+         lua_pop(_L, 1);
+         return false;
+@@ -232,5 +240,6 @@ int LuaItem::providesCode(const std::string& code) const
+     lua_pushstring(_L, code.c_str()); // arg2: code
+     if (lua_pcall(_L, 2, 1, 0)) {
+-        printf("Error calling Item:ProvidesCode: %s\n", lua_tostring(_L, -1));
++        packsanity_callback_error(_L);
++        fprintf(stderr, "Error calling Item:ProvidesCode: %s\n", lua_tostring(_L, -1));
+         lua_pop(_L, 1);
+         return 0;
+@@ -247,5 +256,5 @@ int LuaItem::providesCode(const std::string& code) const
+     } else {
+         res = 0;
+-        printf("Item:ProvidesCode returned unexpected type %s for %s\n",
++        fprintf(stderr, "Item:ProvidesCode returned unexpected type %s for %s\n",
+                 lua_typename(_L, lua_type(_L, -1)), sanitize_print(_name).c_str());
+     }
+@@ -265,5 +274,6 @@ bool LuaItem::changeState(Action action)
+         Lua_Push(_L); // arg1: this
+         if (lua_pcall(_L, 1, 0, 0)) {
+-            printf("Error calling Item:onRightClick: %s\n", lua_tostring(_L, -1));
++            packsanity_callback_error(_L);
++            fprintf(stderr, "Error calling Item:onRightClick: %s\n", lua_tostring(_L, -1));
+             lua_pop(_L, 1);
+             return false;
+@@ -277,5 +287,6 @@ bool LuaItem::changeState(Action action)
+         Lua_Push(_L); // arg1: this
+         if (lua_pcall(_L, 1, 0, 0)) {
+-            printf("Error calling Item:onMiddleClick: %s\n", lua_tostring(_L, -1));
++            packsanity_callback_error(_L);
++            fprintf(stderr, "Error calling Item:onMiddleClick: %s\n", lua_tostring(_L, -1));
+             lua_pop(_L, 1);
+             return false;
+@@ -289,5 +300,6 @@ bool LuaItem::changeState(Action action)
+         Lua_Push(_L); // arg1: this
+         if (lua_pcall(_L, 1, 0, 0)) {
+-            printf("Error calling Item:onLeftClick: %s\n", lua_tostring(_L, -1));
++            packsanity_callback_error(_L);
++            fprintf(stderr, "Error calling Item:onLeftClick: %s\n", lua_tostring(_L, -1));
+             lua_pop(_L, 1);
+             return false;
+@@ -308,5 +320,5 @@ LuaVariant LuaItem::Get(const char* key)
+         v.Lua_Get(_L, -1);
+         DEBUG_printf("LuaItem(\"%s\"):Get(\"%s\") = %s\n", _name.c_str(), s, v.toString().c_str());
+-        // TODO: we probably need to pop from lua stack
++        lua_pop(_L, 2);
+         return v;
+     } else {
+@@ -333,5 +345,5 @@ void LuaItem::Set(const char* key, const LuaVariant& value)
+         lua_setfield(_L, -2, key);
+         DEBUG_printf("itemState[%s] = %s\n", s, v.toString().c_str());
+-        // TODO: we probably need to pop from lua stack
++        lua_pop(_L, 1);
+     } else {
+         // otherwise keep track in an internal map
+@@ -344,5 +356,6 @@ void LuaItem::Set(const char* key, const LuaVariant& value)
+         value.Lua_Push(_L);      // arg3: value
+         if (lua_pcall(_L, 3, 0, 0)) {
+-            printf("Error calling Item:propertyChanged for \"%s\": %s\n",
++            packsanity_callback_error(_L);
++            fprintf(stderr, "Error calling Item:propertyChanged for \"%s\": %s\n",
+                     sanitize_print(_name).c_str(), lua_tostring(_L, -1));
+             lua_pop(_L, 1);
+@@ -365,4 +378,5 @@ json LuaItem::save() const
+     Lua_Push(_L); // arg1: this
+     if (lua_pcall(_L, 1, 1, 0)) {
++        packsanity_callback_error(_L);
+         fprintf(stderr, "Error calling Item:save for \"%s\": %s\n", sanitize_print(_name).c_str(), lua_tostring(_L, -1));
+         lua_pop(_L, 1);
+@@ -389,5 +403,5 @@ bool LuaItem::load(json& j)
+         json_to_lua(_L, j, 101); // arg2: data table
+     } catch (const std::exception& e) {
+-        printf("Error loading data for \"%s\": %s\n",
++        fprintf(stderr, "Error loading data for \"%s\": %s\n",
+                 sanitize_print(_name).c_str(), e.what());
+         lua_pop(_L, 2);
+@@ -395,5 +409,6 @@ bool LuaItem::load(json& j)
+     }
+     if (lua_pcall(_L, 2, 0, 0)) {
+-        printf("Error calling Item:load for \"%s\": %s\n",
++        packsanity_callback_error(_L);
++        fprintf(stderr, "Error calling Item:load for \"%s\": %s\n",
+                 sanitize_print(_name).c_str(), lua_tostring(_L, -1));
+         lua_pop(_L, 1);
+diff --git a/core/luaitem.h b/core/luaitem.h
+index c23bd9f..4d5692f 100644
+--- a/core/luaitem.h
++++ b/core/luaitem.h
+@@ -13,4 +13,5 @@
+ class LuaItem final : public LuaInterface<LuaItem>, public BaseItem {
+     friend class LuaInterface;
++    friend struct PackSanityTracker;
+ 
+ public:
+diff --git a/core/rule.h b/core/rule.h
+index b821244..a62d7d4 100644
+--- a/core/rule.h
++++ b/core/rule.h
+@@ -7,5 +7,5 @@
+ 
+ 
+-static bool parseRule(const nlohmann::json& v, std::list<std::string>& rule,
++[[maybe_unused]] static bool parseRule(const nlohmann::json& v, std::list<std::string>& rule,
+                       const char* nodeType, const char* ruleType, const std::string& name)
+ {
+diff --git a/core/tracker.cpp b/core/tracker.cpp
+index 7112999..e5df81a 100644
+--- a/core/tracker.cpp
++++ b/core/tracker.cpp
+@@ -6,9 +6,7 @@
+ #include "jsonutil.h"
+ #include "util.h"
+-#include "../http/http.h"
+-#include "../http/httputil.hpp"
+-#include "../uilib/dlg.h"
+-
+ using nlohmann::json;
++extern void packsanity_callback_error(lua_State*);
++extern bool packsanity_provider_count(lua_State*, const std::string&, int&);
+ 
+ 
+@@ -25,5 +23,5 @@ const LuaInterface<Tracker>::MethodMap Tracker::Lua_Methods = {
+ };
+ 
+-int Tracker::_execLimit = Tracker::DEFAULT_EXEC_LIMIT;
++int Tracker::_execLimit = 0; // PackSanity owns the instruction hook
+ 
+ static LayoutNode blankLayoutNode = LayoutNode::FromJSON(json({}));
+@@ -36,6 +34,5 @@ Tracker::Tracker(Pack* pack, lua_State *L)
+     : _pack(pack), _L(L)
+ {
+-    lua_pushcfunction(_L, mordoria);
+-    lua_setglobal(_L, "Mordoria");
++
+ }
+ 
+@@ -54,5 +51,5 @@ int Tracker::luaErrorHandler(lua_State *L)
+             skip_trace = true;
+             while (lua_next(L, -2) != 0) {
+-                if (strcmp(lua_tostring(L, -1), "errors") == 0) {
++                if (lua_isstring(L, -1) && strcmp(lua_tostring(L, -1), "errors") == 0) {
+                     skip_trace = false;
+                     lua_pop(L, 2); // key, value
+@@ -106,8 +103,15 @@ static int RunLuaFunction_inner(lua_State *L, const std::string& name, const int
+     if (t != LUA_TFUNCTION) {
+         fprintf(stderr, "Missing Lua function for %s\n", name.c_str());
++        lua_pushfstring(L, "Lua function was not found: %s", funcName.c_str());
++        packsanity_callback_error(L);
++        lua_pop(L, 1);
+         lua_pop(L, 2); // non-function variable or nil, luaErrorHandler
+         return -1;
+     }
+ 
++    if (!lua_checkstack(L, int(std::count(name.begin(), name.end(), '|')) + 4)) {
++        lua_pop(L, 2);
++        return LUA_ERRMEM;
++    }
+     // Parse arguments, if any
+     int argc = 0;
+@@ -133,4 +137,5 @@ static int RunLuaFunction_inner(lua_State *L, const std::string& name, const int
+         const char* err = lua_tostring(L, -1);
+         fprintf(stderr, "Error running %s:\n%s\n", name.c_str(), err ? err : "Unknown error");
++        packsanity_callback_error(L);
+         lua_pop(L, 2); // error object, lua_error_handler
+     }
+@@ -169,5 +174,4 @@ int Tracker::runLuaFunction(lua_State* L, const std::string& name, int &out)
+ bool Tracker::AddItems(const std::string& file)
+ {
+-    printf("Loading items from \"%s\"...\n", file.c_str());
+     std::string s;
+     if (!_pack->ReadFile(file, s)) {
+@@ -320,5 +324,5 @@ bool Tracker::AddItemsFromString(std::string& s)
+                 }
+             };
+-            if (o.type == Object::RT::JsonItem) {
++            if (o.type == Object::RT::JsonItem && o.jsonItem->getType() != BaseItem::Type::TOGGLE_BADGED) {
+                 o.jsonItem->onChange += {this, [update](void*) {
+                     update();
+@@ -371,5 +375,4 @@ bool Tracker::AddItemsFromString(std::string& s)
+ bool Tracker::AddLocations(const std::string& file)
+ {
+-    printf("Loading locations from \"%s\"...\n", file.c_str());
+     std::string s;
+     if (!_pack->ReadFile(file, s)) {
+@@ -477,5 +480,4 @@ bool Tracker::AddLocationsFromString(std::string& s)
+ 
+ bool Tracker::AddMaps(const std::string& file) {
+-    printf("Loading maps from \"%s\"...\n", file.c_str());
+     std::string s;
+     if (!_pack->ReadFile(file, s)) {
+@@ -504,5 +506,4 @@ bool Tracker::AddMaps(const std::string& file) {
+ 
+ bool Tracker::AddLayouts(const std::string& file) {
+-    printf("Loading layouts from \"%s\"...\n", file.c_str());
+     std::string s;
+     if (!_pack->ReadFile(file, s)) {
+@@ -541,5 +542,4 @@ bool Tracker::AddLayouts(const std::string& file) {
+ 
+ bool Tracker::AddClasses(const std::string& file) {
+-    printf("Loading classes from \"%s\"...\n", file.c_str());
+     std::string s;
+     if (!_pack->ReadFile(file, s)) {
+@@ -571,4 +571,7 @@ bool Tracker::AddClasses(const std::string& file) {
+ int Tracker::ProviderCountForCode(const std::string& code)
+ {
++    int projected;
++    if (_hasHostProviders && packsanity_provider_count(_L, code, projected)) return projected;
++    if (_providerCountCache.size() > 8192) _providerCountCache.clear();
+     // cache this, because inefficient use can make the Lua script hang
+     const auto it = _providerCountCache.find(code);
+@@ -668,5 +671,5 @@ Tracker::Object Tracker::FindObjectForCode(const char* code)
+         }
+     }
+-    printf("Did not find object for code \"%s\".\n", sanitize_print(code).c_str());
++
+     return nullptr;
+ }
+@@ -677,42 +680,6 @@ void Tracker::UiHint(const std::string& name, const std::string& value)
+ }
+ 
+-bool Tracker::OpenLink(const std::string& url, const std::string& description)
+-{
+-    if (_linksBlocked) 
+-        return false;
+-
+-    std::string proto, host, port, path;
+-    if (url.length() > 2048 || !HTTP::parse_uri(url, proto, host, port, path)) {
+-        fprintf(stderr, "WARNING: Attempted to open invalid link: \"%.2048s\".\n", sanitize_print(url).c_str());
+-        return false;
+-    }
+-
+-    if (proto != "https") {
+-        fprintf(stderr, "WARNING: Attempted to open unsecured link: \"%s\".\n", sanitize_print(url).c_str());
+-        return false;
+-    }
+-
+-    const auto desc = sanitize_shell(description);
+-    std::string msg = "The pack is trying to open a link to:\n\n" + sanitize_print(url) + "\n\n";
+-    if (!desc.empty())
+-        msg += desc + "\n\n";
+-    msg += "Would you like to open it?";
+-
+-    const auto res = Ui::Dlg::MsgBox(
+-        "PopTracker", msg, 
+-        Ui::Dlg::Buttons::YesNo, Ui::Dlg::Icon::Question
+-    );
+-
+-    if (res == Ui::Dlg::Result::Yes) {
+-        HttpUtil::openWebsite(url, "Pack");
+-    } else {
+-        _linksBlocked = Ui::Dlg::MsgBox(
+-            "PopTracker", "Stop asking to open links this session?", 
+-            Ui::Dlg::Buttons::YesNo, Ui::Dlg::Icon::Question
+-        ) == Ui::Dlg::Result::Yes;
+-    }
+-
+-    return true;
+-}
++// PackSanity has no desktop dialogs or link launcher.
++bool Tracker::OpenLink(const std::string&, const std::string&) { return false; }
+ 
+ template <typename T>
+@@ -740,5 +707,5 @@ int Tracker::Lua_Index(lua_State *L, const char* key) {
+         return 1;
+     } else {
+-        printf("Tracker::Lua_Index(\"%s\") unknown\n", key);
++        fprintf(stderr, "Tracker::Lua_Index(\"%s\") unknown\n", key);
+     }
+     return 0;
+@@ -1112,5 +1079,5 @@ AccessibilityLevel Tracker::resolveRules(
+                         reachable = AccessibilityLevel::SEQUENCE_BREAK;
+                 } else {
+-                    printf("Could not find location %s for access rule!\n",
++                    fprintf(stderr, "Could not find location %s for access rule!\n",
+                             sanitize_print(s).c_str());
+                 }
+@@ -1230,5 +1197,5 @@ LuaItem * Tracker::CreateLuaItem()
+ void Tracker::cacheAccessibility()
+ {
+-    if (!_accessibilityStale)
++    if (_updatingCache || !_accessibilityStale)
+         return;
+     _updatingCache = true;
+@@ -1237,5 +1204,10 @@ void Tracker::cacheAccessibility()
+ 
+     bool done = false;
++    size_t passes = 0;
+     while (!done) {
++        if (++passes > 1024) {
++            _updatingCache = false;
++            luaL_error(_L, "PopTracker rule convergence limit exceeded");
++        }
+         done = true;
+         for (const auto& location: _locations) {
+@@ -1277,5 +1249,5 @@ void Tracker::cacheAccessibility()
+ void Tracker::cacheVisibility()
+ {
+-    if (!_visibilityStale)
++    if (_updatingCache || !_visibilityStale)
+         return;
+     _updatingCache = true;
+@@ -1284,5 +1256,10 @@ void Tracker::cacheVisibility()
+ 
+     bool done = false;
++    size_t passes = 0;
+     while (!done) {
++        if (++passes > 1024) {
++            _updatingCache = false;
++            luaL_error(_L, "PopTracker rule convergence limit exceeded");
++        }
+         done = true;
+         for (const auto& location: _locations) {
+diff --git a/core/tracker.h b/core/tracker.h
+index 64bf572..51fc5ab 100644
+--- a/core/tracker.h
++++ b/core/tracker.h
+@@ -25,4 +25,5 @@ class Tracker;
+ class Tracker final : public LuaInterface<Tracker> {
+     friend class LuaInterface;
++    friend struct PackSanityTracker;
+ 
+ public:
+@@ -135,4 +136,5 @@ protected:
+     std::map<std::string, AccessibilityLevel> _accessibilityCache;
+     std::map<std::string, bool> _visibilityCache;
++    bool _hasHostProviders = false;
+     std::map<std::string, int> _providerCountCache;
+     std::map<const std::string, Object, std::less<>> _objectCache;
+diff --git a/core/util.h b/core/util.h
+index dedd9e1..c3743c3 100644
+--- a/core/util.h
++++ b/core/util.h
+@@ -23,15 +23,15 @@ static std::string sanitize_print(const std::string& s) {
+ }
+ 
+-static std::string sanitize_print(const char* s)
++[[maybe_unused]] static std::string sanitize_print(const char* s)
+ {
+     return sanitize_print(std::string(s));
+ }
+ 
+-static std::string sanitize_print(const fs::path& path)
++[[maybe_unused]] static std::string sanitize_print(const fs::path& path)
+ {
+     return sanitize_print(path.u8string());
+ }
+ 
+-static std::string sanitize_shell(std::string s)
++[[maybe_unused]] static std::string sanitize_shell(std::string s)
+ {
+     std::string res = s;
+@@ -44,5 +44,5 @@ static std::string sanitize_shell(std::string s)
+ 
+ /// Replaces reserved/non-portable symbols by '_'.
+-static std::string sanitize_filename(std::string s) {
++[[maybe_unused]] static std::string sanitize_filename(std::string s) {
+     const auto exclude = "<>:\"/\\|?*$'`";
+     auto sanitize = [&](const char c) { return strchr(exclude, c) || c == 0; };
+@@ -52,5 +52,5 @@ static std::string sanitize_filename(std::string s) {
+ 
+ /// Replaces non-ASCII and reserved/non-portable symbols by '_'. Returns "_" for empty and reserved folder names.
+-static std::string sanitize_dir(std::string s)
++[[maybe_unused]] static std::string sanitize_dir(std::string s)
+ {
+     if (s.empty())
+@@ -107,5 +107,5 @@ unsigned upercent(T dividend, T divisor)
+ }
+ 
+-static void strip(std::string& s, const char* whitespace = " \t\r\n")
++[[maybe_unused]] static void strip(std::string& s, const char* whitespace = " \t\r\n")
+ {
+     if (!s.empty()) {
+@@ -134,5 +134,5 @@ namespace util {
+ #endif
+ 
+-    static uint32_t getStableWeakHash(const char* s)
++    [[maybe_unused]] static uint32_t getStableWeakHash(const char* s)
+     {
+         uint32_t hash = 0;
+@@ -141,5 +141,5 @@ namespace util {
+     }
+ 
+-    static uint32_t getStableWeakHash(const std::string& s)
++    [[maybe_unused]] static uint32_t getStableWeakHash(const std::string& s)
+     {
+         uint32_t hash = 0;
+diff --git a/luaglue/luainterface.h b/luaglue/luainterface.h
+index aff38fc..4e55662 100644
+--- a/luaglue/luainterface.h
++++ b/luaglue/luainterface.h
+@@ -40,10 +40,10 @@ private:
+         if (it != T::Lua_Methods.end()) { // disallow write to method names
+             const std::string msg = std::string("Can't assign to method \"") + key + "\" of \"" + T::Lua_Name + "\"";
+-            luaL_error(L, msg.c_str());
++            luaL_error(L, "%s", msg.c_str());
+             return 0;
+         }
+         if (!o->Lua_NewIndex(L, key)) {
+             const std::string msg = std::string("Unknown property \"") + key + "\" for \"" + T::Lua_Name + "\"";
+-            luaL_error(L, msg.c_str());
++            luaL_error(L, "%s", msg.c_str());
+             return 0;
+         }
+diff --git a/luasandbox/packfile.h b/luasandbox/packfile.h
+index 67b8fbe..abd84aa 100644
+--- a/luasandbox/packfile.h
++++ b/luasandbox/packfile.h
+@@ -1,231 +1,75 @@
+-#include "luapackio.h"
+-#include "lstate.h"
+-
+-const LuaInterface<LuaPackIO>::MethodMap LuaPackIO::Lua_Methods = {};
+-const LuaInterface<LuaPackIO::File>::MethodMap LuaPackIO::File::Lua_Methods = {};
+-
+-LuaPackIO::LuaPackIO(const Pack* pack)
+-    : _pack(pack), _input(nullptr)
+-{
+-}
+-
+-LuaPackIO::~LuaPackIO()
+-{
+-    _pack = nullptr;
+-    _input = nullptr;
+-}
+-
+-void LuaPackIO::Lua_GC(lua_State* L)
+-{
+-    if (_input) {
+-        luaL_unref(L, LUA_REGISTRYINDEX, _inputRef.ref);
+-        _input = nullptr;
+-    }
+-}
+-
+-int LuaPackIO::Lua_Index(lua_State* L, const char* key)
+-{
+-    if (strcmp(key, "open") == 0) {
+-        Lua_Push(L);
+-        lua_pushcclosure(L, [](lua_State* L) -> int {
+-            return luaL_checkthis(L, lua_upvalueindex(1))->open(L);
+-        }, 1);
+-    }
+-    else if (strcmp(key, "input") == 0) {
+-        Lua_Push(L);
+-        lua_pushcclosure(L, [](lua_State* L) -> int {
+-            return luaL_checkthis(L, lua_upvalueindex(1))->input(L);
+-        }, 1);
+-    }
+-    else if (strcmp(key, "write") == 0) {
+-        Lua_Push(L);
+-        lua_pushcclosure(L, [](lua_State* L) -> int {
+-            // write is not supported
+-            luaL_error(L, "Write not supported");
+-            return 0;
+-        }, 1);
+-    }
+-    else if (strcmp(key, "read") == 0) {
+-        Lua_Push(L);
+-        lua_pushcclosure(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, lua_upvalueindex(1));
+-            if (!self->_input) {
+-                luaL_error(L, "No input file");
+-                return 0;
+-            }
+-            return self->_input->read(L);
+-        }, 1);
+-    }
+-    else if (strcmp(key, "lines") == 0) {
+-        Lua_Push(L);
+-        lua_pushcclosure(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, lua_upvalueindex(1));
+-            if (!self->_input) {
+-                luaL_error(L, "No input file");
+-                return 0;
+-            }
+-            // need ref to input for closure
+-            lua_rawgeti(L, LUA_REGISTRYINDEX, self->_inputRef.ref);
+-            lua_insert(L, 1);
+-            // run code
+-            int res = self->_input->lines(L, 2);
+-            // remove ref again
+-            lua_remove(L, 1);
+-            return res;
+-        }, 1);
+-    }
+-    else if (strcmp(key, "seek") == 0) {
+-        Lua_Push(L);
+-        lua_pushcclosure(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, lua_upvalueindex(1));
+-            if (!self->_input) {
+-                luaL_error(L, "No input file");
+-                return 0;
+-            }
+-            return self->_input->seek(L);
+-        }, 1);
+-    }
+-    else {
+-        return 0;
+-    }
+-    return 1;
+-}
+-
+-int LuaPackIO::open(lua_State* L)
+-{
+-    const char* filename = luaL_checkstring(L, 1);
+-    const char* mode = luaL_optstring(L, 2, "r");
+-    if (!mode || (mode[0] != 'r')) {
+-        luaL_error(L, "Only read supported");
+-        return 0;
+-    }
+-    std::string buf;
+-    if (!_pack->ReadFile(filename, buf)) {
+-        lua_pushnil(L);
+-        lua_pushstring(L, "No such file or directory");
+-        lua_pushinteger(L, ENOENT);
+-        return 3;
+-    }
+-    File* f = new File(buf);
+-    f->Lua_Push(L);
+-    return 1;
+-}
+-
+-int LuaPackIO::input(lua_State* L)
+-{
+-    if (_input && (lua_gettop(L) == 0 || lua_isnil(L, -1))) {
+-        // NOTE: LuaInterface::Lua_Push can't be used with __gc without additional ref count
+-        lua_rawgeti(L, LUA_REGISTRYINDEX, _inputRef.ref);
+-        luaL_unref(L, LUA_REGISTRYINDEX, _inputRef.ref);
+-        _input = nullptr;
+-        _inputRef.ref = LUA_NOREF;
+-        return 1;
+-    }
+-    if (lua_gettop(L) == 0 || lua_isnil(L, -1)) {
+-        lua_pushnil(L);
+-        return 1;
+-    }
+-    if (_input) {
+-        luaL_unref(L, LUA_REGISTRYINDEX, _inputRef.ref);
+-        _input = nullptr;
+-        _inputRef.ref = LUA_NOREF;
+-    }
+-    _input = File::luaL_testthis(L, 1);
+-    if (!_input) {
+-        const char* fn = luaL_checkstring(L, 1);
+-        {
+-            std::string buf;
+-            if (_pack->ReadFile(fn, buf))
+-                _input = new File(buf);
++#pragma once
++// Adapted from PopTracker 0.36.0 src/luasandbox/luapackio.cpp (GPL-3.0).
++// Keep the bytes in Lua's bounded allocator. The userdata pins its source
++// string, including its trailing NUL for the upstream numeric reader.
++#include <luaglue/lua_include.h>
++#include <string_view>
++#include <algorithm>
++#include <limits>
++#include <new>
++
++struct PackFile {
++    std::string_view _data;
++    size_t _pointer = 0;
++    bool _open = true;
++
++    int read(lua_State*, const char*);
++    int read_bytes(lua_State*, size_t);
++    int read(lua_State*, int);
++    int seek(lua_State*, int);
++
++    static PackFile* self(lua_State* L) {
++        return static_cast<PackFile*>(luaL_checkudata(L, 1, "PackFile"));
++    }
++
++    static int open(lua_State* L) {
++        size_t size;
++        const char* data = luaL_checklstring(L, 1, &size);
++        new (lua_newuserdatauv(L, sizeof(PackFile), 1)) PackFile{{data, size}};
++        lua_pushvalue(L, 1);
++        lua_setiuservalue(L, -2, 1);
++        if (luaL_newmetatable(L, "PackFile")) {
++            static const luaL_Reg methods[] = {
++                {"read", [](lua_State* L) { return self(L)->read(L, 2); }},
++                {"lines", [](lua_State* L) {
++                    self(L);
++                    lua_pushvalue(L, 1);
++                    lua_pushcclosure(L, [](lua_State* L) {
++                        auto* file = static_cast<PackFile*>(lua_touserdata(L, lua_upvalueindex(1)));
++                        if (!file->_open) return luaL_error(L, "attempt to use a closed file");
++                        return file->read(L, nullptr);
++                    }, 1);
++                    return 1;
++                }},
++                {"write", [](lua_State* L) {
++                    lua_pushnil(L);
++                    lua_pushliteral(L, "Write not supported");
++                    lua_pushinteger(L, -1);
++                    return 3;
++                }},
++                {"seek", [](lua_State* L) { return self(L)->seek(L, 2); }},
++                {"close", [](lua_State* L) {
++                    auto file = self(L);
++                    if (!file->_open) return 0;
++                    file->_open = false;
++                    lua_pushboolean(L, true);
++                    return 1;
++                }},
++                {nullptr, nullptr}
++            };
++            luaL_newlib(L, methods);
++            lua_setfield(L, -2, "__index");
++            lua_pushboolean(L, false);
++            lua_setfield(L, -2, "__metatable");
+         }
+-    }
+-    if (!_input) {
+-        luaL_error(L, "Could not open file");
+-    } else {
+-        _inputRef.ref = luaL_ref(L, LUA_REGISTRYINDEX);
+-    }
+-    return 0;
+-}
+-
+-
+-LuaPackIO::File::File(const std::string& data)
+-    : _data(data), _pointer(0), _open(true)
+-{
+-}
+-
+-LuaPackIO::File::~File()
+-{
+-    close();
+-}
+-
+-void LuaPackIO::File::Lua_GC(lua_State*)
+-{
+-    delete this;
+-}
+-
+-int LuaPackIO::File::Lua_Index(lua_State* L, const char* key)
+-{
+-    if (strcmp(key, "read") == 0) {
+-        lua_pushcfunction(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, 1);
+-            if (!self) return 0;
+-            return self->read(L, 2);
+-        });
+-    }
+-    else if (strcmp(key, "write") == 0) {
+-        lua_pushcfunction(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, 1);
+-            if (!self) return 0;
+-            return self->write(L, 2);
+-        });
+-    }
+-    else if (strcmp(key, "seek") == 0) {
+-        lua_pushcfunction(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, 1);
+-            if (!self) return 0;
+-            return self->seek(L, 2);
+-        });
+-    }
+-    else if (strcmp(key, "lines") == 0) {
+-        lua_pushcfunction(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, 1);
+-            if (!self) return 0;
+-            return self->lines(L, 2);
+-        });
+-    }
+-    else if (strcmp(key, "close") == 0) {
+-        lua_pushcfunction(L, [](lua_State* L) -> int {
+-            auto self = luaL_checkthis(L, 1);
+-            if (!self) return 0;
+-            return self->close();
+-        });
+-    }
+-    else {
+-        return 0;
+-    }
+-    return 1;
+-}
+-
+-int LuaPackIO::File::close(lua_State* L)
+-{
+-    if (_open) {
+-        if (L) {
+-            lua_pushboolean(L, true);
+-        }
+-        _data.clear();
+-        _pointer = 0;
+-        _open = false;
++        lua_setmetatable(L, -2);
+         return 1;
+     }
+-    if (L) {
+-        luaL_error(L, "attempt to use a closed file");
+-    }
+-    return 0;
+-}
++};
+ 
+-int LuaPackIO::File::read(lua_State* L, const char* mode)
++int PackFile::read(lua_State* L, const char* mode)
+ {
+     if (mode == nullptr || strcmp(mode, "*line") == 0) {
+-        if (_pointer >= _data.length()) {
++        if (_pointer >= _data.size()) {
+             lua_pushnil(L);
+         } else {
+@@ -233,27 +77,29 @@ int LuaPackIO::File::read(lua_State* L, const char* mode)
+             auto lf = _data.find('\n', _pointer);
+             auto end = (cr == _data.npos) ? lf : (lf == _data.npos) ? cr : std::min(cr, lf);
+-            lua_pushlstring(L, _data.c_str()+_pointer, end-_pointer);
++            if (end == _data.npos) end = _data.size();
++            const auto start = _pointer;
+             _pointer = end;
+-            if (_pointer < _data.length() && _data[_pointer] == '\n') {
++            if (_pointer < _data.size() && _data[_pointer] == '\n') {
+                 _pointer++;
+-            } else if (_pointer < _data.length() && _data[_pointer] == '\r') {
++            } else if (_pointer < _data.size() && _data[_pointer] == '\r') {
+                 _pointer++;
+-                if (_pointer < _data.length() && _data[_pointer] == '\n') {
++                if (_pointer < _data.size() && _data[_pointer] == '\n') {
+                     _pointer++;
+                 }
+             }
++            lua_pushlstring(L, _data.data()+start, end-start);
+         }
+     } else if (strcmp(mode, "*all") == 0) {
+-        size_t off = std::min(_data.length(), _pointer);
+-        lua_pushlstring(L, _data.c_str()+off, _data.length()-off);
++        size_t off = std::min(_data.size(), _pointer);
++        lua_pushlstring(L, _data.data()+off, _data.size()-off);
+     } else if (strcmp(mode, "*number") == 0) {
+-        if (_pointer >= _data.length()) {
++        if (_pointer >= _data.size()) {
+             lua_pushnil(L);
+         } else {
+-            const char* s = _data.c_str() + _pointer;
++            const char* s = _data.data() + _pointer;
+             char* next = NULL;
+             double val = strtod(s, &next);
+             if (next && next != s) {
+-                _pointer = next - _data.c_str();
++                _pointer = next - _data.data();
+                 lua_pushnumber(L, val);
+             } else {
+@@ -267,19 +113,19 @@ int LuaPackIO::File::read(lua_State* L, const char* mode)
+ }
+ 
+-int LuaPackIO::File::read_bytes(lua_State* L, size_t bytes)
++int PackFile::read_bytes(lua_State* L, size_t bytes)
+ {
+-    if (_pointer >= _data.length()) {
++    if (_pointer >= _data.size()) {
+         lua_pushnil(L);
+         return 1;
+     }
+-    if (_pointer + bytes > _data.length()) {
+-        bytes = _data.length() - _pointer;
++    if (bytes > _data.size() - _pointer) {
++        bytes = _data.size() - _pointer;
+     }
+-    lua_pushlstring(L, _data.c_str()+_pointer, bytes);
++    lua_pushlstring(L, _data.data()+_pointer, bytes);
+     _pointer += bytes;
+     return 1;
+ }
+ 
+-int LuaPackIO::File::read(lua_State* L, int n)
++int PackFile::read(lua_State* L, int n)
+ {
+     if (!_open) {
+@@ -289,7 +135,8 @@ int LuaPackIO::File::read(lua_State* L, int n)
+     int res = 0;
+     int top = lua_gettop(L);
++    luaL_checkstack(L, top, "too many read formats");
+     for (int i=n; i<=top; i++) {
+         if (lua_isinteger(L, i)) {
+-            res += read_bytes(L, lua_tointeger(L, i));
++            res += read_bytes(L, std::max<lua_Integer>(0, lua_tointeger(L, i)));
+         } else if (lua_isstring(L, i)) {
+             res += read(L, lua_tostring(L, i));
+@@ -301,17 +148,5 @@ int LuaPackIO::File::read(lua_State* L, int n)
+ }
+ 
+-int LuaPackIO::File::write(lua_State* L, int)
+-{
+-    if (!_open) {
+-        luaL_error(L, "attempt to use a closed file");
+-        return 0;
+-    }
+-    lua_pushnil(L);
+-    lua_pushstring(L, "Write not supported");
+-    lua_pushinteger(L, -1);
+-    return 3;
+-}
+-
+-int LuaPackIO::File::seek(lua_State* L, int n)
++int PackFile::seek(lua_State* L, int n)
+ {
+     if (!_open) {
+@@ -322,9 +157,9 @@ int LuaPackIO::File::seek(lua_State* L, int n)
+     lua_Integer offset = luaL_optinteger(L, n+1, 0);
+     if (strcmp(whence, "") == 0 || strcmp(whence, "cur") == 0) {
+-        _pointer += offset;
++        _pointer = offset < 0 && size_t(-static_cast<size_t>(offset)) > _pointer ? 0 : _pointer + offset;
+     } else if (strcmp(whence, "set") == 0) {
+-        _pointer = offset;
++        _pointer = std::max<lua_Integer>(offset, 0);
+     } else if (strcmp(whence, "end") == 0) {
+-        _pointer = _data.length() + offset;
++        _pointer = std::max<lua_Integer>(offset, -static_cast<lua_Integer>(_data.size())) + _data.size();
+     } else {
+         luaL_error(L, "bad argument #%d to 'seek' ('cur', 'set' or 'end' expected)", n);
+@@ -337,21 +172,2 @@ int LuaPackIO::File::seek(lua_State* L, int n)
+     return 1;
+ }
+-
+-int LuaPackIO::File::lines(lua_State* L, int n)
+-{
+-    if (!_open) {
+-        luaL_error(L, "attempt to use a closed file");
+-        return 0;
+-    }
+-    if (n>1 && luaL_testthis(L, n-1)) {
+-        lua_pushvalue(L, n-1);
+-    } else {
+-        luaL_error(L, "can't capture File");
+-        return 0;
+-    }
+-    lua_pushcclosure(L, [](lua_State* L) -> int {
+-        auto self = luaL_checkthis(L, lua_upvalueindex(1));
+-        return self->read(L, nullptr);
+-    }, 1);
+-    return 1;
+-}
+diff --git a/luasandbox/require.h b/luasandbox/require.h
+index d7ddc1f..445a008 100644
+--- a/luasandbox/require.h
++++ b/luasandbox/require.h
+@@ -30,4 +30,7 @@ static inline int luasandbox_require(lua_State *L)
+     }
+ 
++    // Release C++ temporaries before propagating script errors through Lua.
++    int status;
++    {
+     std::string filename = name;
+     std::replace(filename.begin(), filename.end(), '.', '/');
+@@ -40,5 +43,5 @@ static inline int luasandbox_require(lua_State *L)
+         for (const std::string& part : {filename, filename+"/init"}) {
+             for (const std::string suffix : {".LUA", ".lua"}) {
+-                ok = pack->ReadFile(prefix + part + suffix, pscript);
++                ok = pack->readModule(L, prefix + part + suffix, pscript);
+                 if (ok) {
+                     filename = prefix + part + suffix;
+@@ -52,12 +55,9 @@ static inline int luasandbox_require(lua_State *L)
+             break;
+     }
+-    if (!ok) {
+-        lua_pop(L, 2); // pop Tracker and _LOADED
+-        luaL_error(L, "No such module: %s", name);
+-        return 0;
++    lua_pop(L, 1); // Pack
++    if (!ok) return 0; // Let PackSanity try the caller's in-memory preload table.
++    status = luaL_loadbufferx(L, pscript.c_str(), pscript.length(), filename.c_str(), "t");
+     }
+-    lua_pop(L, 1); // pop Tracker
+-
+-    if (luaL_loadbufferx(L, pscript.c_str(), pscript.length(), filename.c_str(), "t") == LUA_OK) {
++    if (status == LUA_OK) {
+         lua_pushstring(L, name);
+         if (lua_pcall(L, 1, 1, 0) == LUA_OK) {

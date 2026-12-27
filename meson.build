@@ -7,7 +7,13 @@ package_version = get_option('release_version')
 if package_version == ''
   package_version = meson.project_version()
 endif
-lua_include = include_directories('native/vendor/lua-5.4.9')
+host_python = find_program('python3')
+# Track the lock and adaptations so Ninja reconfigures after changes.
+native_inputs = files('native/upstream/sources.lock.json', 'native/upstream/headless.patch',
+  'native/upstream/pack.h')
+run_command(host_python, files('tools/prepare_native.py'), native_inputs, check: true)
+lua = 'build/native-sources/lua'
+lua_include = include_directories(lua)
 public_include = include_directories('native/include')
 lua_args = []
 system_deps = []
@@ -20,58 +26,58 @@ endif
 
 # Explicit sources keep upstream interpreter/compiler entry points out of the library.
 lua_sources = files(
-  'native/vendor/lua-5.4.9/lapi.c',
-  'native/vendor/lua-5.4.9/lauxlib.c',
-  'native/vendor/lua-5.4.9/lbaselib.c',
-  'native/vendor/lua-5.4.9/lcode.c',
-  'native/vendor/lua-5.4.9/lcorolib.c',
-  'native/vendor/lua-5.4.9/lctype.c',
-  'native/vendor/lua-5.4.9/ldblib.c',
-  'native/vendor/lua-5.4.9/ldebug.c',
-  'native/vendor/lua-5.4.9/ldo.c',
-  'native/vendor/lua-5.4.9/ldump.c',
-  'native/vendor/lua-5.4.9/lfunc.c',
-  'native/vendor/lua-5.4.9/lgc.c',
-  'native/vendor/lua-5.4.9/linit.c',
-  'native/vendor/lua-5.4.9/liolib.c',
-  'native/vendor/lua-5.4.9/llex.c',
-  'native/vendor/lua-5.4.9/lmathlib.c',
-  'native/vendor/lua-5.4.9/lmem.c',
-  'native/vendor/lua-5.4.9/loadlib.c',
-  'native/vendor/lua-5.4.9/lobject.c',
-  'native/vendor/lua-5.4.9/lopcodes.c',
-  'native/vendor/lua-5.4.9/loslib.c',
-  'native/vendor/lua-5.4.9/lparser.c',
-  'native/vendor/lua-5.4.9/lstate.c',
-  'native/vendor/lua-5.4.9/lstring.c',
-  'native/vendor/lua-5.4.9/lstrlib.c',
-  'native/vendor/lua-5.4.9/ltable.c',
-  'native/vendor/lua-5.4.9/ltablib.c',
-  'native/vendor/lua-5.4.9/ltm.c',
-  'native/vendor/lua-5.4.9/lundump.c',
-  'native/vendor/lua-5.4.9/lutf8lib.c',
-  'native/vendor/lua-5.4.9/lvm.c',
-  'native/vendor/lua-5.4.9/lzio.c',
+  lua / 'lapi.c',
+  lua / 'lauxlib.c',
+  lua / 'lbaselib.c',
+  lua / 'lcode.c',
+  lua / 'lcorolib.c',
+  lua / 'lctype.c',
+  lua / 'ldblib.c',
+  lua / 'ldebug.c',
+  lua / 'ldo.c',
+  lua / 'ldump.c',
+  lua / 'lfunc.c',
+  lua / 'lgc.c',
+  lua / 'linit.c',
+  lua / 'liolib.c',
+  lua / 'llex.c',
+  lua / 'lmathlib.c',
+  lua / 'lmem.c',
+  lua / 'loadlib.c',
+  lua / 'lobject.c',
+  lua / 'lopcodes.c',
+  lua / 'loslib.c',
+  lua / 'lparser.c',
+  lua / 'lstate.c',
+  lua / 'lstring.c',
+  lua / 'lstrlib.c',
+  lua / 'ltable.c',
+  lua / 'ltablib.c',
+  lua / 'ltm.c',
+  lua / 'lundump.c',
+  lua / 'lutf8lib.c',
+  lua / 'lvm.c',
+  lua / 'lzio.c',
  )
 lua54 = static_library('packsanity_lua54', lua_sources, include_directories: lua_include,
   c_args: lua_args, dependencies: system_deps, pic: true, install: true)
-executable('packsanity-lua54', 'native/vendor/lua-5.4.9/lua.c',
+executable('packsanity-lua54', lua / 'lua.c',
   include_directories: lua_include, link_with: lua54, dependencies: system_deps, install: true)
 
-poptracker = 'native/vendor/poptracker'
+poptracker = 'build/native-sources/poptracker'
 poptracker_sources = files(
   'native/src/poptracker.cpp',
-  'native/vendor/poptracker/core/baseitem.cpp',
-  'native/vendor/poptracker/core/imagereference.cpp',
-  'native/vendor/poptracker/core/jsonitem.cpp',
-  'native/vendor/poptracker/core/layoutclass.cpp',
-  'native/vendor/poptracker/core/layoutnode.cpp',
-  'native/vendor/poptracker/core/location.cpp',
-  'native/vendor/poptracker/core/locationsection.cpp',
-  'native/vendor/poptracker/core/luaitem.cpp',
-  'native/vendor/poptracker/core/map.cpp',
-  'native/vendor/poptracker/core/tracker.cpp',
-  'native/vendor/poptracker/core/version.cpp',
+  poptracker / 'core/baseitem.cpp',
+  poptracker / 'core/imagereference.cpp',
+  poptracker / 'core/jsonitem.cpp',
+  poptracker / 'core/layoutclass.cpp',
+  poptracker / 'core/layoutnode.cpp',
+  poptracker / 'core/location.cpp',
+  poptracker / 'core/locationsection.cpp',
+  poptracker / 'core/luaitem.cpp',
+  poptracker / 'core/map.cpp',
+  poptracker / 'core/tracker.cpp',
+  poptracker / 'core/version.cpp',
 )
 lua_host = library('packsanity_lua', 'native/src/lua_host.c', poptracker_sources,
   override_options: ['cpp_std=c++17'],
@@ -116,7 +122,6 @@ install_headers('native/include/packsanity/lua_host.h',
   'native/include/packsanity/python_host.h', subdir: 'packsanity')
 install_data('LICENSE', 'THIRD_PARTY_NOTICES.md',
   install_dir: get_option('datadir') / 'packsanity' / 'notices')
-host_python = find_program('python3')
 fs = import('fs')
 host_fragments = []
 foreach name : fs.read('lua/poptracker_host/fragments.txt').strip().split('\n')
@@ -129,6 +134,7 @@ bootstrap = custom_target('poptracker-host', input: host_fragments, output: 'hos
 if get_option('tests')
   limits = executable('packsanity-native-limits', 'tests/native_limits.c', dependencies: lua_dep)
   test('native-limits', limits)
+  test('native-sources', host_python, args: files('tests/test_native_sources.py'))
   fixture = meson.current_source_dir() / 'tests/fixtures/minimal'
   test('minimal-pack', host_python, args: [files('tools/test_pack.py'), fixture,
     '--host', lua_runner, '--bootstrap', bootstrap])

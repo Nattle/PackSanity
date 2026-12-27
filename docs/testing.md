@@ -170,7 +170,11 @@ Arrays and scalars must match exactly.
 
 ## Native builds
 
-The native build requires a C++17 compiler for the vendored PopTracker engine.
+The native build requires Python 3, Git and a C++17 compiler. Meson runs
+`python3 tools/prepare_native.py` during configuration. To test a cold build, use a
+fresh checkout. To test offline reuse, keep `build/native-downloads/` and rerun
+`make test` without network access. The [native pins and patch](../native/upstream/README.md)
+determine the generated contents of `build/native-sources/`.
 To run the standalone boot checker after `make build`, use
 `python3 tools/test_pack.py --host build/meson/packsanity-lua --bootstrap build/meson/host.lua tests/fixtures/minimal`.
 Use the JVM checker above for strict model diagnostics and callback replay.

@@ -1,5 +1,5 @@
-# Preserve vendored upstream bytes, including its original EOF whitespace.
-native/vendor/** -whitespace
+# Preserve patch context and upstream whitespace.
+native/upstream/*.patch -text -whitespace
 # Gradle's Windows launcher deliberately uses CRLF.
 gradlew.bat -text whitespace=cr-at-eol
 # Preserve EOF spacing in runtime sources.

@@ -24,8 +24,9 @@ PYTHON_VERSION = LOCK["cpython"]["version"]
 PYTHON_SERIES = ".".join(PYTHON_VERSION.split(".")[:2])
 SOURCE = PYTHON / "inputs" / f"Python-{PYTHON_VERSION}"
 NATIVE = ROOT / "native"
-LUA = NATIVE / "vendor/lua-5.4.9"
-POPTRACKER = NATIVE / "vendor/poptracker"
+NATIVE_LOCK = json.loads((NATIVE / "upstream/sources.lock.json").read_text())
+LUA = BUILD / "native-sources/lua"
+POPTRACKER = BUILD / "native-sources/poptracker"
 ANDROID_HOST = "aarch64-linux-android"
 ANDROID_NDK = "27.3.13750724"  # Also pinned by CPython 3.13's Android environment script.
 ANDROID_CMAKE = "3.22.1"
@@ -149,6 +150,7 @@ def android(python, payload, sdk):
 
 
 def ios(python, payload, destination):
+    run(sys.executable, "tools/prepare_native.py")
     frameworks = PYTHON / "ios"
     run("bash", "python/tools/build_ios_cpython.sh", "--source", SOURCE,
         "--build-python", python, "--output", frameworks)
@@ -236,8 +238,8 @@ def release_manifest(release, version, files):
         "archipelago": LOCK["archipelago"],
         "universalTracker": LOCK["universalTracker"],
         "adapter": LOCK["adapter"],
-        "lua": "5.4.9",
-        "poptracker": "0.36.0",
+        "lua": NATIVE_LOCK["lua"]["version"],
+        "poptracker": NATIVE_LOCK["poptracker"]["version"],
         "artifacts": [
             {"file": path.name, "targets": targets, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
             for path, targets in files

@@ -10,7 +10,7 @@ and [0.6.8 network protocol](https://github.com/ArchipelagoMW/Archipelago/blob/5
 
 ## PopTracker
 
-The [vendored PopTracker 0.36.0 sources](../native/vendor/poptracker/README.md)
+The [pinned PopTracker 0.36.0 sources](../native/upstream/README.md)
 define pack behavior. Kotlin also parses definitions to expose portable models
 and diagnostics. The JVM checker runs those checks in addition to booting the
 same native engine as the standalone checker.

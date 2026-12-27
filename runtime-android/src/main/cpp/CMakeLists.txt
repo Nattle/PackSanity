@@ -6,11 +6,17 @@ if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
 endif()
 
 get_filename_component(NATIVE "${CMAKE_CURRENT_SOURCE_DIR}/../../../../native" ABSOLUTE)
-set(LUA "${NATIVE}/vendor/lua-5.4.9")
+set(PREPARE "${NATIVE}/../tools/prepare_native.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${PREPARE}" "${NATIVE}/upstream/sources.lock.json"
+    "${NATIVE}/upstream/headless.patch" "${NATIVE}/upstream/pack.h")
+execute_process(COMMAND python3 "${PREPARE}" COMMAND_ERROR_IS_FATAL ANY)
+set(SOURCES "${NATIVE}/../build/native-sources")
+set(LUA "${SOURCES}/lua")
 file(GLOB LUA_SOURCES CONFIGURE_DEPENDS "${LUA}/*.c")
 list(FILTER LUA_SOURCES EXCLUDE REGEX "/(lua|luac|liolib|ldblib|linit)\\.c$")
 
-set(POPTRACKER "${NATIVE}/vendor/poptracker")
+set(POPTRACKER "${SOURCES}/poptracker")
 file(GLOB CORE_SOURCES CONFIGURE_DEPENDS "${POPTRACKER}/core/*.cpp")
 add_library(packsanity_lua_jni SHARED
     "${NATIVE}/src/poptracker.cpp" ${CORE_SOURCES}
