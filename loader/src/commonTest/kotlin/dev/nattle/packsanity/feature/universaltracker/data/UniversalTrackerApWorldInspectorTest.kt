@@ -108,6 +108,29 @@ class UniversalTrackerApWorldInspectorTest {
     }
 
     @Test
+    fun `checks the compatible container version independently of the core version`() = runTest {
+        suspend fun inspectVersion(compatible: Int) =
+            inspector.inspect(
+                InMemoryArchive(
+                    mapOf(
+                        "example/archipelago.json" to
+                            """{"game":"Example","minimum_ap_version":"0.6.4","version":10,"compatible_version":$compatible}""",
+                        "example/__init__.py" to "",
+                    )
+                ),
+                packageId = "example",
+                packagePath = "/worlds/example.apworld",
+            )
+
+        assertIs<InspectionResult.Ready>(inspectVersion(7))
+        val rejected = assertIs<InspectionResult.Incompatible>(inspectVersion(10))
+        assertEquals(
+            UniversalTrackerDiagnosticCode.UNSUPPORTED_APWORLD_CONTAINER,
+            rejected.diagnostic.code,
+        )
+    }
+
+    @Test
     fun `rejects worlds requiring a newer Archipelago runtime`() = runTest {
         val result =
             inspector.inspect(

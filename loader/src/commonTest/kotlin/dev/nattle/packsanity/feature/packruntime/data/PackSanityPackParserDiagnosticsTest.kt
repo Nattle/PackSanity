@@ -4,6 +4,7 @@ import dev.nattle.packsanity.core.logging.NoOpPopLogger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class PackSanityPackParserDiagnosticsTest {
@@ -24,6 +25,23 @@ class PackSanityPackParserDiagnosticsTest {
 
         assertEquals(emptyList(), loaded.items)
         assertEquals(listOf("Missing optional pack file: support/missing.json"), loaded.diagnostics)
+    }
+
+    @Test
+    fun nestedArrayInLocationChildrenReportsTheFileAndKeepsOtherLocations() = runTest {
+        val archive =
+            ParserTestArchive(
+                mapOf(
+                    "manifest.json" to manifest,
+                    "locations/broken.json" to
+                        """[{"name":"Tower","children":[[{"name":"Roof"}]]}]""",
+                    "locations/valid.json" to """[{"name":"Courtyard"}]""",
+                )
+            )
+        val loaded = PackSanityPackParser(logger = NoOpPopLogger).load(archive).getOrThrow()
+
+        assertEquals(listOf("Courtyard"), loaded.locations.map { it.name })
+        assertTrue(loaded.diagnostics.single().startsWith("Could not parse locations/broken.json:"))
     }
 
     @Test
